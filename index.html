@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10243a"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="513100管家">
+<link rel="manifest" href="manifest.json"><title>513100 纳指投资管家</title>
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--ink:#17283c;--muted:#718096;--blue:#2457a7;--line:#e5ebf2;--green:#16835d;--red:#c34d4d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:35px}
+header{background:linear-gradient(135deg,#10243a,#2457a7);color:white;padding:25px 18px 22px;border-radius:0 0 22px 22px}
+header h1{font-size:22px;margin:0 0 6px}header p{margin:0;color:#d8e5f6;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:12px;box-shadow:0 3px 12px #1d35570a}
+.kicker{color:var(--muted);font-size:12px}.metric{font-size:22px;font-weight:700;margin-top:7px;word-break:break-word}
+h2{font-size:16px;margin:0 0 13px}.row{display:flex;justify-content:space-between;gap:10px;margin:9px 0;align-items:center}
+label{font-size:13px;color:#536477;display:block;margin:10px 0 5px}
+input{width:100%;padding:11px;border:1px solid #d8e1eb;border-radius:10px;background:#fff;font-size:16px;color:var(--ink)}
+button{border:0;border-radius:11px;padding:12px 15px;background:var(--blue);color:white;font-size:14px;font-weight:600;cursor:pointer}
+button.secondary{background:#eaf0f8;color:#24476f}button.danger{background:#fff0f0;color:#a43c3c}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.muted{color:var(--muted);font-size:12px;line-height:1.6}
+.good{color:var(--green)}.bad{color:var(--red)}.pill{display:inline-block;background:#edf3fb;color:#31547b;border-radius:20px;padding:4px 8px;font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:right;padding:9px 4px;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
+details summary{font-weight:650;cursor:pointer}.notice{background:#fff8e9;border:1px solid #f3dfb7;padding:12px;border-radius:12px;font-size:12px;line-height:1.6}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style></head>
+<body>
+<header><h1>513100 纳指投资管家</h1><p>长期持有 · 溢价纪律 · 分批加仓 · 风险复盘</p></header>
+<main>
+<div class="grid">
+ <div class="card"><div class="kicker">当前持仓市值（元）</div><div class="metric" id="marketValue">600,000</div></div>
+ <div class="card"><div class="kicker">持仓成本价</div><div class="metric" id="avgCost">2.192</div></div>
+ <div class="card"><div class="kicker">持仓浮动盈亏</div><div class="metric" id="pnl">—</div></div>
+ <div class="card"><div class="kicker">可用回撤资金</div><div class="metric" id="reserve">1,200,000</div></div>
+</div>
+<section class="card">
+<h2>持仓与行情录入</h2>
+<div class="grid">
+<div><label>持仓市值（元）</label><input id="mv" type="number" value="600000" step="1000"></div>
+<div><label>持仓均价（元）</label><input id="cost" type="number" value="2.192" step="0.001"></div>
+<div><label>当前价格（元）</label><input id="price" type="number" placeholder="手动填写" step="0.001"></div>
+<div><label>参考净值（元）</label><input id="nav" type="number" placeholder="手动填写" step="0.001"></div>
+<div><label>回撤备用资金（元）</label><input id="cash" type="number" value="1200000" step="10000"></div>
+<div><label>目标底仓预算（元）</label><input id="core" type="number" value="1000000" step="10000"></div>
+</div>
+<div class="row"><span>估算溢价率</span><strong id="premium">待录入行情</strong></div>
+<div class="row"><span>按现价估算盈亏</span><strong id="livepnl">—</strong></div>
+<div class="actions"><button onclick="save()">保存数据</button><button class="secondary" onclick="exportData()">导出备份</button><button class="secondary" onclick="document.getElementById('importFile').click()">导入备份</button><input hidden id="importFile" type="file" accept="application/json" onchange="importData(event)"></div>
+<p class="muted">行情和净值需手动录入；本工具不会连接券商账户，也不保证行情实时。</p>
+</section>
+<section class="card">
+<h2>回撤加仓参考表</h2>
+<p class="muted">以你设定的参考高点为基准。示例仅用于规划，不代表买入建议。可按实际风险承受能力调整。</p>
+<label>纳指参考高点（指数点位）</label><input id="peak" type="number" placeholder="输入你跟踪的纳指100高点">
+<label>当前纳指100点位</label><input id="now" type="number" placeholder="输入当前点位">
+<div class="row"><span>当前回撤幅度</span><strong id="drawdown">待录入</strong></div>
+<table><thead><tr><th>回撤幅度</th><th>触发点位</th><th>计划加仓金额</th></tr></thead><tbody id="levels"></tbody></table>
+<p class="muted">默认金额：回撤 -10% 加 10 万；-15% 加 15 万；-20% 加 20 万；-25% 加 25 万；-30% 加 30 万。不是自动下单信号。</p>
+</section>
+<section class="card">
+<h2>溢价纪律与风险检查</h2>
+<div class="row"><span>溢价率低于 1%</span><span class="pill">相对可控，仍需核对净值时点</span></div>
+<div class="row"><span>溢价率 1%–3%</span><span class="pill">谨慎分批</span></div>
+<div class="row"><span>溢价率高于 3%</span><span class="pill">考虑暂停追买</span></div>
+<div class="row"><span>溢价率高于 5%</span><span class="pill">高溢价警戒</span></div>
+<div class="notice">跨境 ETF 的参考净值可能存在时差、额度和交易时段差异。溢价阈值是个人纪律提示，不是官方标准。应以基金管理人及交易所披露为准。</div>
+</section>
+<section class="card">
+<h2>每周复盘清单</h2>
+<div id="checks"></div>
+<div class="actions"><button class="secondary" onclick="resetChecks()">重置本周清单</button></div>
+</section>
+<section class="card">
+<h2>重要风险提示</h2>
+<ul class="muted">
+<li>纳指100集中于大型成长与科技公司，可能出现较大阶段性回撤。</li>
+<li>513100还涉及汇率、跨境额度、跟踪误差、流动性及场内溢价风险。</li>
+<li>不要仅因价格跌幅触发加仓；同时检查溢价、基金公告、资产配置比例和现金需求。</li>
+<li>本地数据保存在当前浏览器设备中；清除浏览器数据可能导致记录丢失，请定期导出备份。</li>
+<li>本工具仅用于记录和情景测算，不构成投资建议，也不提供自动交易或自动推送。</li>
+</ul>
+</section>
+<footer>513100 投资管家 · 本地网页工具 · 数据由用户自行维护</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const ids=['mv','cost','price','nav','cash','core','peak','now'];
+function val(id){return Number($(id).value)||0}
+function money(n){return Number(n).toLocaleString('zh-CN',{maximumFractionDigits:0})}
+function calc(){
+ const mv=val('mv'),cost=val('cost'),p=val('price'),nav=val('nav'),cash=val('cash');
+ $('marketValue').textContent=money(mv);$('avgCost').textContent=cost?cost.toFixed(3):'—';$('reserve').textContent=money(cash);
+ const pnl=p&&cost&&mv?mv*(p/cost-1):null;
+ $('pnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl);
+ $('pnl').className='metric '+(pnl===null?'':pnl>=0?'good':'bad');
+ $('livepnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl)+' 元';
+ const prem=p&&nav?(p/nav-1)*100:null;
+ $('premium').textContent=prem===null?'待录入行情':prem.toFixed(2)+'%';
+ $('premium').className=prem!==null&&prem>3?'bad':'';
+ const peak=val('peak'),now=val('now'),dd=peak&&now?(now/peak-1)*100:null;
+ $('drawdown').textContent=dd===null?'待录入':dd.toFixed(2)+'%';
+ const tiers=[10,15,20,25,30],amounts=[100000,150000,200000,250000,300000];
+ $('levels').innerHTML=tiers.map((t,i)=>`<tr><td>-${t}%</td><td>${peak?money(peak*(1-t/100)):'—'}</td><td>${money(amounts[i])} 元</td></tr>`).join('');
+}
+function save(){const d={};ids.forEach(id=>d[id]=$(id).value);localStorage.setItem('513100-manager',JSON.stringify(d));alert('已保存在本设备浏览器。');calc()}
+function load(){try{const d=JSON.parse(localStorage.getItem('513100-manager')||'{}');ids.forEach(id=>{if(d[id]!==undefined)$(id).value=d[id]})}catch(e){}calc()}
+function exportData(){const d={};ids.forEach(id=>d[id]=$(id).value);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='513100投资管家备份.json';a.click();URL.revokeObjectURL(a.href)}
+function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);ids.forEach(id=>{if(d[id]!==undefined)$(id).value=d[id]});save()}catch(err){alert('文件格式不正确')}};r.readAsText(f)}
+const tasks=['核对513100场内价格与参考净值，记录溢价率','查看基金管理人公告、额度及申购状态','检查纳指100周线趋势与阶段回撤','检查美元兑人民币汇率变化','检查组合中纳指资产占比是否超出计划','确认未来 6–12 个月现金需求与备用金','复核加仓是否同时满足价格与溢价纪律'];
+function buildChecks(){ $('checks').innerHTML=tasks.map((t,i)=>`<label style="display:flex;gap:9px;align-items:center"><input type="checkbox" style="width:18px;height:18px" data-task="${i}">${t}</label>`).join('')}
+function resetChecks(){document.querySelectorAll('[data-task]').forEach(x=>x.checked=false)}
+ids.forEach(id=>$(id).addEventListener('input',calc));buildChecks();load();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
