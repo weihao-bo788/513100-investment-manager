@@ -120,9 +120,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <label>513100 当前价格（元）</label><input id="now" type="number" step="0.001" placeholder="例如 2.300">
 <div class="row"><span>当前回撤幅度</span><strong id="drawdown">待录入</strong></div>
 
-<div class="row"><span>已触发档位</span><strong id="triggeredTiers">待录入</strong></div>
-<div class="row"><span>执行纪律检查</span><strong id="executionGate">待录入</strong></div>
-
+<div class="row"><span>已触发回撤档位</span><strong id="triggeredTiers">待录入</strong></div>
+<div class="row"><span>回撤触发状态</span><strong id="executionGate">待录入</strong></div>
+<div class="row"><span>溢价风控状态</span><strong id="premiumGate">待录入</strong></div>
 <table><thead><tr><th>回撤幅度</th><th>触发点位</th><th>计划加仓</th><th>累计投入</th><th>剩余资金</th></tr></thead><tbody id="levels"></tbody></table>
 <div class="row"><span>计划加仓总额</span><strong id="plannedTotal">—</strong></div>
 <div class="row"><span>计划执行后余额</span><strong id="cashAfterPlan">—</strong></div>
@@ -212,25 +212,31 @@ if(dd===null){
   gate='请先录入阶段高点和当前价格';
 }else if(triggered.length===0){
   gate='尚未达到首档回撤条件';
-}else if(prem===null){
-  gate='已触发价格档位，但缺少净值，暂停执行';
-  gateClass='bad';
-}else if(prem>=10){
-  gate='严重高溢价，暂停追买';
-  gateClass='bad';
-}else if(prem>=5){
-  gate='高溢价警戒，暂停加仓';
-  gateClass='bad';
-}else if(prem>=2){
-  gate='谨慎观察，暂不执行计划加仓';
-  gateClass='bad';
 }else{
-  gate='价格档位已触发，溢价相对可控，仍需人工核验';
+  gate='已触发 '+triggered.map(t=>'-'+t+'%').join('、')+'，价格信号成立';
   gateClass='good';
 }
 
 $('executionGate').textContent=gate;
 $('executionGate').className=gateClass;
+
+let premiumGate='待录入净值',premiumGateClass='bad';
+
+if(prem!==null){
+  if(prem>=10){
+    premiumGate='严重高溢价，暂停追买';
+  }else if(prem>=5){
+    premiumGate='高溢价警戒，暂停加仓';
+  }else if(prem>=2){
+    premiumGate='溢价偏高，谨慎观察，暂不执行加仓';
+  }else{
+    premiumGate='溢价相对可控，仍需人工核验';
+    premiumGateClass='good';
+  }
+}
+
+$('premiumGate').textContent=premiumGate;
+$('premiumGate').className=premiumGateClass;
 
 const tiers=[10,15,20,25,30];
 const amounts=[100000,150000,200000,250000,300000];
