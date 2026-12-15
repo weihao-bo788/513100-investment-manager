@@ -108,8 +108,33 @@ $('livepnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl)+' 元（'+(
  $('premium').className=prem!==null&&prem>3?'bad':'';
  const peak=val('peak'),now=val('now'),dd=peak&&now?(now/peak-1)*100:null;
  $('drawdown').textContent=dd===null?'待录入':dd.toFixed(2)+'%';
- const tiers=[10,15,20,25,30],amounts=[100000,150000,200000,250000,300000];
- $('levels').innerHTML=tiers.map((t,i)=>`<tr><td>-${t}%</td><td>${peak?money(peak*(1-t/100)):'—'}</td><td>${money(amounts[i])} 元</td></tr>`).join('');
+const tiers=[10,15,20,25,30];
+const amounts=[100000,150000,200000,250000,300000];
+
+let cumulative=0;
+
+$('levels').innerHTML=tiers.map((t,i)=>{
+  cumulative+=amounts[i];
+  const remaining=cash-cumulative;
+
+  return `<tr>
+    <td>-${t}%</td>
+    <td>${peak?money(peak*(1-t/100)):'—'}</td>
+    <td>${money(amounts[i])} 元</td>
+    <td>${money(cumulative)} 元</td>
+    <td class="${remaining<0?'bad':'good'}">
+      ${remaining>=0?money(remaining)+' 元':'不足 '+money(-remaining)+' 元'}
+    </td>
+  </tr>`;
+}).join('');
+
+const total=amounts.reduce((a,b)=>a+b,0);
+const after=cash-total;
+
+$('plannedTotal').textContent=money(total)+' 元';
+$('cashAfterPlan').textContent=
+  after>=0?money(after)+' 元':'资金不足 '+money(-after)+' 元';
+$('cashAfterPlan').className=after>=0?'good':'bad';
 }
 function save(){const d={};ids.forEach(id=>d[id]=$(id).value);localStorage.setItem('513100-manager',JSON.stringify(d));alert('已保存在本设备浏览器。');calc()}
 function load(){try{const d=JSON.parse(localStorage.getItem('513100-manager')||'{}');ids.forEach(id=>{if(d[id]!==undefined)$(id).value=d[id]})}catch(e){}calc()}
