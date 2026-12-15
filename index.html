@@ -193,8 +193,12 @@ $('premiumStatus').textContent=premiumStatus;
 $('premiumStatus').className=premiumClass;
 $('premium').className=premiumClass;
 
- const peak=val('peak'),now=val('now'),dd=peak&&now?(now/peak-1)*100:null;
- $('drawdown').textContent=dd===null?'待录入':dd.toFixed(2)+'%';
+const peak=val('peak'),now=val('now');
+const dd=peak>0&&now>0
+  ? Number(((now/peak-1)*100).toFixed(2))
+  : null;
+
+$('drawdown').textContent=dd===null?'待录入':dd.toFixed(2)+'%';
 
 const triggered=dd===null?[]:[10,15,20,25,30].filter(t=>dd<=-t);
 
