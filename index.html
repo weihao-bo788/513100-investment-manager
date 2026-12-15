@@ -92,10 +92,15 @@ function money(n){return Number(n).toLocaleString('zh-CN',{maximumFractionDigits
 function calc(){
  const mv=val('mv'),cost=val('cost'),p=val('price'),nav=val('nav'),cash=val('cash');
  $('marketValue').textContent=money(mv);$('avgCost').textContent=cost?cost.toFixed(3):'—';$('reserve').textContent=money(cash);
- const pnl=p&&cost&&mv?mv*(p/cost-1):null;
- $('pnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl);
- $('pnl').className='metric '+(pnl===null?'':pnl>=0?'good':'bad');
- $('livepnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl)+' 元';
+ // mv 是当前持仓市值，按现价反推持有份额
+const shares=p>0&&mv>0?mv/p:0;
+const costAmount=shares*cost;
+const pnl=p>0&&cost>0&&mv>0?mv-costAmount:null;
+const pnlRate=pnl===null?null:(p/cost-1)*100;
+
+$('pnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl);
+$('pnl').className='metric '+(pnl===null?'':pnl>=0?'good':'bad');
+$('livepnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl)+' 元（'+(pnlRate>=0?'+':'')+pnlRate.toFixed(2)+'%）';>=0?'+':'')+money(pnl)+' 元';
  const prem=p&&nav?(p/nav-1)*100:null;
  $('premium').textContent=prem===null?'待录入行情':prem.toFixed(2)+'%';
  $('premium').className=prem!==null&&prem>3?'bad':'';
