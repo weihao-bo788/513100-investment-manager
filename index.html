@@ -52,9 +52,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <section class="card">
 <h2>回撤加仓参考表</h2>
-<p class="muted">以你设定的参考高点为基准。示例仅用于规划，不代表买入建议。可按实际风险承受能力调整。</p>
-<label>纳指参考高点（指数点位）</label><input id="peak" type="number" placeholder="输入你跟踪的纳指100高点">
-<label>当前纳指100点位</label><input id="now" type="number" placeholder="输入当前点位">
+<p class="muted">以下统一使用 513100 场内价格（元）计算。阶段高点与当前价格必须使用同一口径；不要填写纳指指数点位。</p>
+<label>513100 阶段高点（元）</label><input id="peak" type="number" step="0.001" placeholder="例如 2.500">
+<label>513100 当前价格（元）</label><input id="now" type="number" step="0.001" placeholder="例如 2.300">
 <div class="row"><span>当前回撤幅度</span><strong id="drawdown">待录入</strong></div>
 <table><thead><tr><th>回撤幅度</th><th>触发点位</th><th>计划加仓</th><th>累计投入</th><th>剩余资金</th></tr></thead><tbody id="levels"></tbody></table>
 <div class="row"><span>计划加仓总额</span><strong id="plannedTotal">—</strong></div>
@@ -119,7 +119,7 @@ $('levels').innerHTML=tiers.map((t,i)=>{
 
   return `<tr>
     <td>-${t}%</td>
-    <td>${peak?money(peak*(1-t/100)):'—'}</td>
+<td>${peak>0?(peak*(1-t/100)).toFixed(3)+' 元':'—'}</td>
     <td>${money(amounts[i])} 元</td>
     <td>${money(cumulative)} 元</td>
     <td class="${remaining<0?'bad':'good'}">
