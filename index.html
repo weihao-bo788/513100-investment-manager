@@ -56,7 +56,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <label>纳指参考高点（指数点位）</label><input id="peak" type="number" placeholder="输入你跟踪的纳指100高点">
 <label>当前纳指100点位</label><input id="now" type="number" placeholder="输入当前点位">
 <div class="row"><span>当前回撤幅度</span><strong id="drawdown">待录入</strong></div>
-<table><thead><tr><th>回撤幅度</th><th>触发点位</th><th>计划加仓金额</th></tr></thead><tbody id="levels"></tbody></table>
+<table><thead><tr><th>回撤幅度</th><th>触发点位</th><th>计划加仓</th><th>累计投入</th><th>剩余资金</th></tr></thead><tbody id="levels"></tbody></table>
+<div class="row"><span>计划加仓总额</span><strong id="plannedTotal">—</strong></div>
+<div class="row"><span>计划执行后余额</span><strong id="cashAfterPlan">—</strong></div>
 <p class="muted">默认金额：回撤 -10% 加 10 万；-15% 加 15 万；-20% 加 20 万；-25% 加 25 万；-30% 加 30 万。不是自动下单信号。</p>
 </section>
 <section class="card">
