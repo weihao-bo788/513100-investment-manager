@@ -100,7 +100,7 @@ const pnlRate=pnl===null?null:(p/cost-1)*100;
 
 $('pnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl);
 $('pnl').className='metric '+(pnl===null?'':pnl>=0?'good':'bad');
-$('livepnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl)+' 元（'+(pnlRate>=0?'+':'')+pnlRate.toFixed(2)+'%）';>=0?'+':'')+money(pnl)+' 元';
+$('livepnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl)+' 元（'+(pnlRate>=0?'+':'')+pnlRate.toFixed(2)+'%）';
  const prem=p&&nav?(p/nav-1)*100:null;
  $('premium').textContent=prem===null?'待录入行情':prem.toFixed(2)+'%';
  $('premium').className=prem!==null&&prem>3?'bad':'';
