@@ -35,6 +35,18 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
  <div class="card"><div class="kicker">持仓浮动盈亏</div><div class="metric" id="pnl">—</div></div>
  <div class="card"><div class="kicker">可用回撤资金</div><div class="metric" id="reserve">1,200,000</div></div>
 </div>
+<section class="card" id="dailyMonitorPanel">
+  <h2>每日监控总览</h2>
+  <p class="muted">以下状态为手动核验记录，不代表网页已自动联网监测。</p>
+
+  <label>纳指100重大风险</label>
+  <select id="mRisk">
+    <option>待核验</option>
+    <option>暂未发现重大风险</option>
+    <option>出现风险信号</option>
+    <option>重大风险警戒</option>
+  </select>
+  </section>
 <section class="card">
 <h2>持仓与行情录入</h2>
 <div class="grid">
@@ -52,17 +64,8 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><span>按现价估算盈亏</span><strong id="livepnl">—</strong></div>
 <div class="actions"><button onclick="save()">保存数据</button><button class="secondary" onclick="exportData()">导出备份</button><button class="secondary" onclick="document.getElementById('importFile').click()">导入备份</button><input hidden id="importFile" type="file" accept="application/json" onchange="importData(event)"></div>
 <p class="muted">行情和净值需手动录入；本工具不会连接券商账户，也不保证行情实时。</p>
-<section class="card" id="dailyMonitorPanel">
-  <h2>每日监控总览</h2>
-  <p class="muted">以下状态为手动核验记录，不代表网页已自动联网监测。</p>
+</section>
 
-  <label>纳指100重大风险</label>
-  <select id="mRisk">
-    <option>待核验</option>
-    <option>暂未发现重大风险</option>
-    <option>出现风险信号</option>
-    <option>重大风险警戒</option>
-  </select>
 
   <label>513100 溢价风险</label>
   <select id="mPremium">
