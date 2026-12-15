@@ -52,6 +52,59 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><span>按现价估算盈亏</span><strong id="livepnl">—</strong></div>
 <div class="actions"><button onclick="save()">保存数据</button><button class="secondary" onclick="exportData()">导出备份</button><button class="secondary" onclick="document.getElementById('importFile').click()">导入备份</button><input hidden id="importFile" type="file" accept="application/json" onchange="importData(event)"></div>
 <p class="muted">行情和净值需手动录入；本工具不会连接券商账户，也不保证行情实时。</p>
+<section class="card" id="dailyMonitorPanel">
+  <h2>每日监控总览</h2>
+  <p class="muted">以下状态为手动核验记录，不代表网页已自动联网监测。</p>
+
+  <label>纳指100重大风险</label>
+  <select id="mRisk">
+    <option>待核验</option>
+    <option>暂未发现重大风险</option>
+    <option>出现风险信号</option>
+    <option>重大风险警戒</option>
+  </select>
+
+  <label>513100 溢价风险</label>
+  <select id="mPremium">
+    <option>待核验</option>
+    <option>溢价相对可控</option>
+    <option>溢价偏高</option>
+    <option>高溢价，暂停追买</option>
+  </select>
+
+  <label>160213 场外申购状态</label>
+  <select id="m160213">
+    <option>待核验</option>
+    <option>正常申购</option>
+    <option>限额申购</option>
+    <option>暂停申购</option>
+    <option>恢复申购</option>
+  </select>
+
+  <label>513100 场内交易及申赎状态</label>
+  <select id="m513100">
+    <option>待核验</option>
+    <option>正常交易</option>
+    <option>交易异常或停牌</option>
+    <option>申购受限</option>
+    <option>赎回受限</option>
+    <option>其他异常</option>
+  </select>
+
+  <div class="row">
+    <span>最近手动核验时间</span>
+    <strong id="monitorTime">尚未记录</strong>
+  </div>
+
+  <div class="actions">
+    <button onclick="saveMonitor()">保存监控状态</button>
+    <button class="secondary" onclick="resetMonitor()">重置状态</button>
+  </div>
+
+  <div class="notice">
+    未核验状态不能视为正常。此模块不会自动读取行情或基金公告。
+  </div>
+</section>
 <section class="card" id="monitorPanel">
 <h2>申购额度与自动监测</h2>
 <div class="row"><span>每日监测任务</span><strong class="good">已启用</strong></div>
@@ -203,6 +256,36 @@ $('cashAfterPlan').textContent=
   after>=0?money(after)+' 元':'资金不足 '+money(-after)+' 元';
 $('cashAfterPlan').className=after>=0?'good':'bad';
 }
+const monitorIds = ['mRisk','mPremium','m160213','m513100'];
+
+function saveMonitor(){
+  const data = {};
+  monitorIds.forEach(id => {
+    data[id] = $(id).value;
+  });
+  data.time = new Date().toLocaleString('zh-CN');
+  localStorage.setItem('513100-monitor', JSON.stringify(data));
+  $('monitorTime').textContent = data.time;
+  alert('监控状态已保存');
+}
+
+function loadMonitor(){
+  try {
+    const data = JSON.parse(localStorage.getItem('513100-monitor') || '{}');
+    monitorIds.forEach(id => {
+      if(data[id]) $(id).value = data[id];
+    });
+    $('monitorTime').textContent = data.time || '尚未记录';
+  } catch(e) {}
+}
+
+function resetMonitor(){
+  monitorIds.forEach(id => {
+    $(id).selectedIndex = 0;
+  });
+  localStorage.removeItem('513100-monitor');
+  $('monitorTime').textContent = '尚未记录';
+}
 function save(){const d={};ids.forEach(id=>d[id]=$(id).value);localStorage.setItem('513100-manager',JSON.stringify(d));alert('已保存在本设备浏览器。');calc()}
 function load(){try{const d=JSON.parse(localStorage.getItem('513100-manager')||'{}');ids.forEach(id=>{if(d[id]!==undefined)$(id).value=d[id]})}catch(e){}calc()}
 function exportData(){const d={};ids.forEach(id=>d[id]=$(id).value);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='513100投资管家备份.json';a.click();URL.revokeObjectURL(a.href)}
@@ -211,5 +294,6 @@ const tasks=['核对513100场内价格与参考净值，记录溢价率','查看
 function buildChecks(){ $('checks').innerHTML=tasks.map((t,i)=>`<label style="display:flex;gap:9px;align-items:center"><input type="checkbox" style="width:18px;height:18px" data-task="${i}">${t}</label>`).join('')}
 function resetChecks(){document.querySelectorAll('[data-task]').forEach(x=>x.checked=false)}
 ids.forEach(id=>$(id).addEventListener('input',calc));buildChecks();load();
+loadMonitor();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
