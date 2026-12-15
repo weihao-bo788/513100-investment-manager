@@ -49,6 +49,13 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><span>按现价估算盈亏</span><strong id="livepnl">—</strong></div>
 <div class="actions"><button onclick="save()">保存数据</button><button class="secondary" onclick="exportData()">导出备份</button><button class="secondary" onclick="document.getElementById('importFile').click()">导入备份</button><input hidden id="importFile" type="file" accept="application/json" onchange="importData(event)"></div>
 <p class="muted">行情和净值需手动录入；本工具不会连接券商账户，也不保证行情实时。</p>
+<section class="card" id="monitorPanel">
+<h2>申购额度与自动监测</h2>
+<div class="row"><span>每日监测任务</span><strong class="good">已启用</strong></div>
+<div class="row"><span>160213 场外申购</span><strong>等待每日核验结果</strong></div>
+<div class="row"><span>513100 场内申购</span><strong>等待每日核验结果</strong></div>
+<div class="row"><span>最近核验状态</span><strong>请查看 ChatGPT「纳指重大风险扫描」任务提醒</strong></div>
+<div class="notice">每日自动检查由 ChatGPT 任务执行；当前网页尚未接入任务结果接口。未核实前一律显示待核实，不代表额度已经恢复。</div>
 </section>
 <section class="card">
 <h2>回撤加仓参考表</h2>
