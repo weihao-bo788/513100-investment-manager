@@ -46,6 +46,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div><label>目标底仓预算（元）</label><input id="core" type="number" value="1000000" step="10000"></div>
 </div>
 <div class="row"><span>估算溢价率</span><strong id="premium">待录入行情</strong></div>
+
+<div class="row"><span>溢价风险等级</span><strong id="premiumStatus">待录入行情</strong></div>
+
 <div class="row"><span>按现价估算盈亏</span><strong id="livepnl">—</strong></div>
 <div class="actions"><button onclick="save()">保存数据</button><button class="secondary" onclick="exportData()">导出备份</button><button class="secondary" onclick="document.getElementById('importFile').click()">导入备份</button><input hidden id="importFile" type="file" accept="application/json" onchange="importData(event)"></div>
 <p class="muted">行情和净值需手动录入；本工具不会连接券商账户，也不保证行情实时。</p>
@@ -111,8 +114,28 @@ $('pnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl);
 $('pnl').className='metric '+(pnl===null?'':pnl>=0?'good':'bad');
 $('livepnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl)+' 元（'+(pnlRate>=0?'+':'')+pnlRate.toFixed(2)+'%）';
  const prem=p&&nav?(p/nav-1)*100:null;
- $('premium').textContent=prem===null?'待录入行情':prem.toFixed(2)+'%';
- $('premium').className=prem!==null&&prem>3?'bad':'';
+
+$('premium').textContent=prem===null?'待录入行情':prem.toFixed(2)+'%';
+
+let premiumStatus='待录入行情', premiumClass='';
+if(prem!==null){
+  if(prem<2){
+    premiumStatus='相对可控';
+    premiumClass='good';
+  }else if(prem<5){
+    premiumStatus='谨慎观察';
+  }else if(prem<10){
+    premiumStatus='高溢价警戒';
+    premiumClass='bad';
+  }else{
+    premiumStatus='严重偏高 · 暂停追买';
+    premiumClass='bad';
+  }
+}
+$('premiumStatus').textContent=premiumStatus;
+$('premiumStatus').className=premiumClass;
+$('premium').className=premiumClass;
+
  const peak=val('peak'),now=val('now'),dd=peak&&now?(now/peak-1)*100:null;
  $('drawdown').textContent=dd===null?'待录入':dd.toFixed(2)+'%';
 const tiers=[10,15,20,25,30];
