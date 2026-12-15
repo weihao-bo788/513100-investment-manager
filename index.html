@@ -142,6 +142,39 @@ $('premium').className=premiumClass;
 
  const peak=val('peak'),now=val('now'),dd=peak&&now?(now/peak-1)*100:null;
  $('drawdown').textContent=dd===null?'待录入':dd.toFixed(2)+'%';
+
+const triggered=dd===null?[]:[10,15,20,25,30].filter(t=>dd<=-t);
+
+$('triggeredTiers').textContent=
+  dd===null?'待录入':
+  triggered.length?triggered.map(t=>'-'+t+'%').join('、'):'尚未触发';
+
+let gate='待录入',gateClass='';
+
+if(dd===null){
+  gate='请先录入阶段高点和当前价格';
+}else if(triggered.length===0){
+  gate='尚未达到首档回撤条件';
+}else if(prem===null){
+  gate='已触发价格档位，但缺少净值，暂停执行';
+  gateClass='bad';
+}else if(prem>=10){
+  gate='严重高溢价，暂停追买';
+  gateClass='bad';
+}else if(prem>=5){
+  gate='高溢价警戒，暂停加仓';
+  gateClass='bad';
+}else if(prem>=2){
+  gate='谨慎观察，暂不执行计划加仓';
+  gateClass='bad';
+}else{
+  gate='价格档位已触发，溢价相对可控，仍需人工核验';
+  gateClass='good';
+}
+
+$('executionGate').textContent=gate;
+$('executionGate').className=gateClass;
+
 const tiers=[10,15,20,25,30];
 const amounts=[100000,150000,200000,250000,300000];
 
