@@ -66,6 +66,10 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <label>513100 阶段高点（元）</label><input id="peak" type="number" step="0.001" placeholder="例如 2.500">
 <label>513100 当前价格（元）</label><input id="now" type="number" step="0.001" placeholder="例如 2.300">
 <div class="row"><span>当前回撤幅度</span><strong id="drawdown">待录入</strong></div>
+
+<div class="row"><span>已触发档位</span><strong id="triggeredTiers">待录入</strong></div>
+<div class="row"><span>执行纪律检查</span><strong id="executionGate">待录入</strong></div>
+
 <table><thead><tr><th>回撤幅度</th><th>触发点位</th><th>计划加仓</th><th>累计投入</th><th>剩余资金</th></tr></thead><tbody id="levels"></tbody></table>
 <div class="row"><span>计划加仓总额</span><strong id="plannedTotal">—</strong></div>
 <div class="row"><span>计划执行后余额</span><strong id="cashAfterPlan">—</strong></div>
