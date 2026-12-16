@@ -278,6 +278,44 @@ $('homeExecutionGate').className = gateClass;
 
 $('homePremiumGate').textContent = premiumGate;
 $('homePremiumGate').className = premiumGateClass;
+
+let addDecision='等待录入行情和净值';
+let addDecisionClass='';
+
+if(prem===null || dd===null){
+  addDecision='数据不完整，暂不判断';
+}else if(prem>20){
+  addDecision='溢价超过20%，暂停场内加仓';
+  addDecisionClass='bad';
+}else if(prem>=15){
+  addDecision='溢价15%～20%，原则上暂停场内加仓';
+  addDecisionClass='bad';
+}else if(prem>=10){
+  if(dd<=-20){
+    addDecision='已达-20%回撤，可人工评估，单次最多2万元';
+    addDecisionClass='bad';
+  }else{
+    addDecision='溢价10%～15%，回撤未达-20%，暂停加仓';
+    addDecisionClass='bad';
+  }
+}else if(prem>=5){
+  if(triggered.length){
+    addDecision='溢价5%～10%，进入有限度加仓评估';
+  }else{
+    addDecision='溢价5%～10%，等待指数回撤';
+  }
+}else{
+  if(triggered.length){
+    addDecision='溢价低于5%，可正常评估加仓';
+    addDecisionClass='good';
+  }else{
+    addDecision='溢价低于5%，等待指数回撤';
+  }
+}
+
+$('homeAddDecision').textContent=addDecision;
+$('homeAddDecision').className=addDecisionClass;
+
 const tiers=[10,15,20,25,30];
 const amounts=[100000,150000,200000,250000,300000];
 
