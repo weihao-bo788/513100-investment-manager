@@ -284,32 +284,45 @@ let addDecisionClass='';
 
 if(prem===null || dd===null){
   addDecision='数据不完整，暂不判断';
-}else if(prem>20){
-  addDecision='溢价超过20%，暂停场内加仓';
   addDecisionClass='bad';
-}else if(prem>=15){
-  addDecision='溢价15%～20%，原则上暂停场内加仓';
-  addDecisionClass='bad';
-}else if(prem>=10){
+
+}else if(prem<5){
+  if(dd<=-10){
+    addDecision='回撤已达-10%，可人工评估加仓，单次上限5万元';
+  }else{
+    addDecision='溢价低于5%，等待纳指回撤至-10%';
+  }
+
+}else if(prem<10){
+  if(dd<=-15){
+    addDecision='回撤已达-15%，可人工评估加仓，单次上限2万元';
+  }else{
+    addDecision='溢价5%～10%，等待纳指回撤至-15%';
+  }
+
+}else if(prem<15){
   if(dd<=-20){
-    addDecision='已达-20%回撤，可人工评估，单次最多2万元';
-addDecisionClass='';
+    addDecision='回撤已达-20%，可人工评估加仓，单次上限2万元';
   }else{
-    addDecision='溢价10%～15%，回撤未达-20%，暂停加仓';
-    addDecisionClass='bad';
+    addDecision='溢价10%～15%，等待纳指回撤至-20%';
   }
-}else if(prem>=5){
-  if(triggered.length){
-    addDecision='溢价5%～10%，进入有限度加仓评估';
+
+}else if(prem<=20){
+  if(dd<=-30){
+    addDecision='回撤已达-30%，可人工评估加仓，单次上限2万元';
+  }else if(dd<=-25){
+    addDecision='回撤已达-25%，可人工评估加仓，单次上限1万元';
   }else{
-    addDecision='溢价5%～10%，等待指数回撤';
+    addDecision='溢价15%～20%，等待纳指回撤至-25%';
   }
+
 }else{
-  if(triggered.length){
-    addDecision='溢价低于5%，可正常评估加仓';
-    addDecisionClass='good';
+  if(dd<=-30){
+    addDecision='极端回撤已触发，必须人工复核，不自动放行';
+    addDecisionClass='bad';
   }else{
-    addDecision='溢价低于5%，等待指数回撤';
+    addDecision='溢价超过20%，等待纳指回撤至-30%，暂不自动放行';
+    addDecisionClass='bad';
   }
 }
 
