@@ -132,6 +132,8 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="actions">
 <button onclick="fetchTencentPrice()">获取513100最新价格</button>
 <strong id="quoteStatus">尚未获取行情</strong>
+<small id="quoteTime" class="muted">本次尚未获取，请点击按钮核验</small>
+</div>
 </div>
 <p class="muted">成交价可通过腾讯行情接口获取；参考净值仍需手动录入。行情可能延迟或中断。</p>
 </section>
@@ -219,10 +221,10 @@ function fetchTencentPrice(){
       return;
     }
 
-    $('price').value=price.toFixed(3);
-    calc();
-    status.textContent='获取成功：'+price.toFixed(3)+' 元';
-  };
+$('price').value=price.toFixed(3);
+calc();
+status.textContent='获取成功：'+price.toFixed(3)+' 元';
+$('quoteTime').textContent='本机获取时间：'+new Date().toLocaleString('zh-CN');
 
   script.onerror=()=>{
     status.textContent='获取失败，请稍后重试';
