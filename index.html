@@ -225,7 +225,7 @@ $('price').value=price.toFixed(3);
 calc();
 status.textContent='获取成功：'+price.toFixed(3)+' 元';
 $('quoteTime').textContent='本机获取时间：'+new Date().toLocaleString('zh-CN');
-
+  };
   script.onerror=()=>{
     status.textContent='获取失败，请稍后重试';
   };
