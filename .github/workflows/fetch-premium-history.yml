@@ -54,6 +54,7 @@ jobs:
           import time
           import urllib.request
           from datetime import datetime, timezone
+          from zoneinfo import ZoneInfo
           from pathlib import Path
 
           period1 = 473385600
@@ -103,9 +104,9 @@ jobs:
               if close is None:
                   continue
 
-              date = datetime.fromtimestamp(
-                  timestamp, timezone.utc
-              ).date().isoformat()
+date = datetime.fromtimestamp(
+    timestamp, ZoneInfo("America/New_York")
+).date().isoformat()
 
               rows.append({
                   "date": date,
@@ -150,7 +151,99 @@ jobs:
           print("Latest date:", rows[-1]["date"])
           PY
 
+      - name: Fetch FRED Nasdaq-100 and USD-CNY history
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          import urllib.request
+          from datetime import datetime, timezone
+          from pathlib import Path
 
+          today = datetime.now(timezone.utc).date().isoformat()
+
+          series_list = [
+              {
+                  "id": "NASDAQ100",
+                  "name": "Nasdaq-100 Price Index",
+                  "start": "1986-01-02",
+                  "minimum": 5000,
+                  "output": "data/nasdaq100-fred-history.json",
+                  "note": "Daily Nasdaq-100 price index; dividends excluded."
+              },
+              {
+                  "id": "DEXCHUS",
+                  "name": "USD to CNY Exchange Rate",
+                  "start": "2013-05-15",
+                  "minimum": 2000,
+                  "output": "data/usdcny-fred-history.json",
+                  "note": "Daily CNY per USD, quoted at noon New York time; not Nasdaq closing-time FX."
+              }
+          ]
+
+          for series in series_list:
+              sid = series["id"]
+              url = (
+                  "https://fred.stlouisfed.org/graph/fredgraph.csv"
+                  f"?id={sid}&cosd={series['start']}&coed={today}"
+              )
+
+              request = urllib.request.Request(
+                  url,
+                  headers={"User-Agent": "Mozilla/5.0"}
+              )
+
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  content = response.read().decode("utf-8-sig")
+
+              reader = csv.DictReader(content.splitlines())
+              rows = []
+
+              for row in reader:
+                  date = row.get("observation_date")
+                  value = row.get(sid)
+
+                  if not date or not value or value == ".":
+                      continue
+
+                  rows.append({
+                      "date": date,
+                      "value": float(value)
+                  })
+
+              rows.sort(key=lambda x: x["date"])
+
+              if len(rows) < series["minimum"]:
+                  raise ValueError(
+                      f"{sid}: insufficient records: {len(rows)}"
+                  )
+
+              payload = {
+                  "series_id": sid,
+                  "name": series["name"],
+                  "source": "FRED",
+                  "source_url": url,
+                  "frequency": "daily",
+                  "start_date": rows[0]["date"],
+                  "latest_date": rows[-1]["date"],
+                  "record_count": len(rows),
+                  "note": series["note"],
+                  "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
+                  "data": rows
+              }
+
+              output = Path(series["output"])
+              output.parent.mkdir(parents=True, exist_ok=True)
+              output.write_text(
+                  json.dumps(payload, ensure_ascii=False, indent=2),
+                  encoding="utf-8"
+              )
+
+              print(
+                  f"{sid}: {len(rows)} records, "
+                  f"{rows[0]['date']} to {rows[-1]['date']}"
+              )
+          PY
       - name: Commit history data
         run: |
           git config user.name "github-actions[bot]"
