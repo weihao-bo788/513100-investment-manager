@@ -152,7 +152,7 @@ jobs:
           print("Latest date:", rows[-1]["date"])
           PY
 
-      - name: Fetch FRED Nasdaq-100 and USD-CNY history
+           - name: Fetch FRED USD-CNY exchange-rate history
         run: |
           python - <<'PY'
           import csv
