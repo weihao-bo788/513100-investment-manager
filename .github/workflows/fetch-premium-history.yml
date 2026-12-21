@@ -104,9 +104,9 @@ jobs:
               if close is None:
                   continue
 
-date = datetime.fromtimestamp(
-    timestamp, ZoneInfo("America/New_York")
-).date().isoformat()
+              date = datetime.fromtimestamp(
+                  timestamp, ZoneInfo("America/New_York")
+              ).date().isoformat()
 
               rows.append({
                   "date": date,
