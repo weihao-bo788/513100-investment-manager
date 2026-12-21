@@ -166,14 +166,6 @@ jobs:
 
           series_list = [
               {
-                  "id": "NASDAQ100",
-                  "name": "Nasdaq-100 Price Index",
-                  "start": "1986-01-02",
-                  "minimum": 5000,
-                  "output": "data/nasdaq100-fred-history.json",
-                  "note": "Daily Nasdaq-100 price index; dividends excluded."
-              },
-              {
                   "id": "DEXCHUS",
                   "name": "USD to CNY Exchange Rate",
                   "start": "2013-05-15",
