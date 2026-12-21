@@ -250,7 +250,7 @@ jobs:
                   "series_id": sid,
                   "name": series["name"],
                   "source": "FRED",
-                  "source_url": url,
+                  "source_url": "https://fred.stlouisfed.org/series/" + sid,
                   "frequency": "daily",
                   "start_date": rows[0]["date"],
                   "latest_date": rows[-1]["date"],
