@@ -46,6 +46,7 @@ jobs:
           PY
 
       - name: Fetch Nasdaq-100 index history from FRED
+        continue-on-error: true
         run: |
           python - <<'PY'
           import csv
@@ -112,7 +113,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/513100-premium-history.json data/nasdaq100-index-history.json
+          git add data/*.json
           git diff --cached --quiet || (
             git commit -m "Update 513100 and Nasdaq-100 history data" &&
             git push
