@@ -250,6 +250,131 @@ jobs:
           print(f"Date range: {rows[0]['date']} to {rows[-1]['date']}")
           PY
 
+      - name: Build aligned Nasdaq-100 and 513100 comparison history
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from datetime import datetime, timezone
+
+          base = Path("data")
+
+          def load_rows(filename):
+              payload = json.loads(
+                  (base / filename).read_text(encoding="utf-8")
+              )
+              rows = payload["data"]
+              return payload, rows
+
+          premium_meta, premium_rows = load_rows(
+              "513100-premium-history.json"
+          )
+          ndx_meta, ndx_rows = load_rows(
+              "nasdaq100-index-history.json"
+          )
+          fx_meta, fx_rows = load_rows(
+              "usdcny-fred-history.json"
+          )
+
+          def make_map(rows, date_key):
+              result = {}
+              for row in rows:
+                  date = row[date_key]
+                  if date in result:
+                      raise ValueError(f"Duplicate date: {date}")
+                  result[date] = row
+              return result
+
+          premium_map = make_map(premium_rows, "trading_date")
+          ndx_map = make_map(ndx_rows, "date")
+          fx_map = make_map(fx_rows, "date")
+
+          common_dates = sorted(
+              set(premium_map) & set(ndx_map)
+          )
+
+          if len(common_dates) < 1000:
+              raise ValueError(
+                  f"Insufficient comparison dates: {len(common_dates)}"
+              )
+
+          rows = []
+
+          for date in common_dates:
+              p = premium_map[date]
+              n = ndx_map[date]
+              fx = fx_map.get(date)
+
+              rows.append({
+                  "date": date,
+                  "513100_close": p.get("close_price"),
+                  "513100_nav": p.get("nav"),
+                  "nav_valuation_date": p.get("nav_valuation_date"),
+                  "513100_iopv": p.get("iopv"),
+                  "official_nav_premium_pct": p.get(
+                      "official_nav_premium_pct"
+                  ),
+                  "indicative_premium_pct": p.get(
+                      "indicative_premium_pct"
+                  ),
+                  "513100_quality_status": p.get("quality_status"),
+                  "nasdaq100_close": n.get("close"),
+                  "usd_cny_fred": fx.get("value") if fx else None,
+                  "fx_observation_date": date if fx else None,
+                  "fx_available": fx is not None
+              })
+
+          fx_count = sum(1 for row in rows if row["fx_available"])
+
+          result = {
+              "name": "Nasdaq-100 and 513100 aligned comparison history",
+              "version": 1,
+              "sample_start": rows[0]["date"],
+              "sample_end": rows[-1]["date"],
+              "record_count": len(rows),
+              "fx_matched_count": fx_count,
+              "fx_missing_count": len(rows) - fx_count,
+              "sources": {
+                  "513100": "data/513100-premium-history.json",
+                  "nasdaq100": "data/nasdaq100-index-history.json",
+                  "usd_cny": "data/usdcny-fred-history.json"
+              },
+              "alignment_method": (
+                  "Exact trading-date intersection of 513100 and Nasdaq-100; "
+                  "FX is matched by exact date only, without forward filling."
+              ),
+              "index_note": (
+                  "Nasdaq-100 is a price index; dividends are not included."
+              ),
+              "fx_note": (
+                  "FRED DEXCHUS is a New York noon USD/CNY observation, "
+                  "not the Nasdaq closing-time exchange rate."
+              ),
+              "nav_warning": (
+                  "Raw NAV is preserved for reference. Do not assume same-day "
+                  "NAV was available at the ETF trading time. Backtests must "
+                  "use only the latest NAV published by the trade time."
+              ),
+              "premium_warning": (
+                  "Source premium fields are preserved as reported and are "
+                  "not automatically treated as executable real-time premium."
+              ),
+              "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+              "data": rows
+          }
+
+          output = base / "nasdaq100-513100-comparison-history.json"
+          output.write_text(
+              json.dumps(result, ensure_ascii=False, indent=2),
+              encoding="utf-8"
+          )
+
+          print("Comparison history generated")
+          print("Records:", len(rows))
+          print("Date range:", rows[0]["date"], "to", rows[-1]["date"])
+          print("FX matched:", fx_count)
+          print("FX missing:", len(rows) - fx_count)
+          PY
       - name: Commit history data
         run: |
           git config user.name "github-actions[bot]"
