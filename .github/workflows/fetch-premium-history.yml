@@ -183,47 +183,63 @@ jobs:
               }
           ]
 
+
           for series in series_list:
               sid = series["id"]
-              url = (
-                  "https://fred.stlouisfed.org/graph/fredgraph.csv"
-                  f"?id={sid}&cosd={series['start']}&coed={today}"
-              )
+              start_year = int(series["start"][:4])
+              end_year = int(today[:4])
+              all_rows = {}
 
-              request = urllib.request.Request(
-                  url,
-                  headers={"User-Agent": "Mozilla/5.0"}
-              )
+              for year in range(start_year, end_year + 1):
+                  chunk_start = max(series["start"], f"{year}-01-01")
+                  chunk_end = min(today, f"{year}-12-31")
 
-              content = None
+                  url = (
+                      "https://fred.stlouisfed.org/graph/fredgraph.csv"
+                      f"?id={sid}&cosd={chunk_start}&coed={chunk_end}"
+                  )
 
-              for attempt in range(4):
-                  try:
-                      with urllib.request.urlopen(request, timeout=120) as response:
-                          content = response.read().decode("utf-8-sig")
-                      break
-                  except Exception as error:
-                      print(f"{sid} attempt {attempt + 1} failed: {error}")
-                      if attempt == 3:
-                          raise
-                      time.sleep(10)
+                  request = urllib.request.Request(
+                      url,
+                      headers={"User-Agent": "Mozilla/5.0"}
+                  )
 
-              reader = csv.DictReader(content.splitlines())
-              rows = []
+                  content = None
 
-              for row in reader:
-                  date = row.get("observation_date")
-                  value = row.get(sid)
+                  for attempt in range(3):
+                      try:
+                          with urllib.request.urlopen(request, timeout=90) as response:
+                              content = response.read().decode("utf-8-sig")
+                          break
+                      except Exception as error:
+                          print(f"{sid} {year} attempt {attempt + 1} failed: {error}")
+                          if attempt == 2:
+                              raise
+                          time.sleep(5 * (attempt + 1))
 
-                  if not date or not value or value == ".":
-                      continue
+                  reader = csv.DictReader(content.splitlines())
 
-                  rows.append({
-                      "date": date,
-                      "value": float(value)
-                  })
+                  if not reader.fieldnames or sid not in reader.fieldnames:
+                      raise ValueError(f"{sid} {year}: invalid CSV response")
 
-              rows.sort(key=lambda x: x["date"])
+                  chunk_count = 0
+
+                  for row in reader:
+                      date = row.get("observation_date")
+                      value = row.get(sid)
+
+                      if not date or not value or value == ".":
+                          continue
+
+                      all_rows[date] = {
+                          "date": date,
+                          "value": float(value)
+                      }
+                      chunk_count += 1
+
+                  print(f"{sid} {year}: {chunk_count} records")
+
+              rows = sorted(all_rows.values(), key=lambda x: x["date"])
 
               if len(rows) < series["minimum"]:
                   raise ValueError(
