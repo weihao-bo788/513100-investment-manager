@@ -142,6 +142,7 @@ jobs:
           print(f"Date range: {rows[0]['date']} to {rows[-1]['date']}")
           PY
 
+      - name: Commit history data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
