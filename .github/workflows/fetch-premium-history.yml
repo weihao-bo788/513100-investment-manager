@@ -15,7 +15,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fetch and validate history
+      - name: Fetch and validate 513100 premium history
         run: |
           python - <<'PY'
           import json
@@ -23,7 +23,6 @@ jobs:
           from pathlib import Path
 
           url = "https://qdiilens.com/v1/funds/513100/premium-history?range=all"
-
           request = urllib.request.Request(
               url,
               headers={"User-Agent": "Mozilla/5.0"}
@@ -33,9 +32,8 @@ jobs:
               raw = response.read()
 
           data = json.loads(raw)
-
           if not data:
-              raise ValueError("API returned empty data")
+              raise ValueError("QDII Lens API returned empty data")
 
           output = Path("data/513100-premium-history.json")
           output.parent.mkdir(parents=True, exist_ok=True)
@@ -44,16 +42,78 @@ jobs:
               encoding="utf-8"
           )
 
-          print(f"Saved history data to {output}")
-          print(f"Response size: {len(raw)} bytes")
+          print(f"Saved {output}; response size: {len(raw)} bytes")
+          PY
+
+      - name: Fetch Nasdaq-100 index history from FRED
+        run: |
+          python - <<'PY'
+          import csv
+          import io
+          import json
+          import urllib.request
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100"
+          request = urllib.request.Request(
+              url,
+              headers={"User-Agent": "Mozilla/5.0"}
+          )
+
+          with urllib.request.urlopen(request, timeout=60) as response:
+              raw = response.read().decode("utf-8-sig")
+
+          reader = csv.DictReader(io.StringIO(raw))
+          rows = []
+
+          for row in reader:
+              date = row.get("observation_date") or row.get("DATE")
+              value = row.get("NASDAQ100") or row.get("VALUE")
+
+              if not date or not value or value.strip() in ("", "."):
+                  continue
+
+              rows.append({
+                  "date": date.strip(),
+                  "close": float(value)
+              })
+
+          if len(rows) < 5000:
+              raise ValueError(
+                  f"Unexpectedly few observations: {len(rows)}"
+              )
+
+          rows.sort(key=lambda item: item["date"])
+
+          payload = {
+              "symbol": "NASDAQ100",
+              "name": "Nasdaq-100 daily close",
+              "source": "Nasdaq via FRED",
+              "source_url": "https://fred.stlouisfed.org/series/NASDAQ100",
+              "frequency": "daily_close",
+              "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
+              "record_count": len(rows),
+              "data": rows
+          }
+
+          output = Path("data/nasdaq100-index-history.json")
+          output.parent.mkdir(parents=True, exist_ok=True)
+          output.write_text(
+              json.dumps(payload, ensure_ascii=False, indent=2),
+              encoding="utf-8"
+          )
+
+          print(f"Saved {output}; records: {len(rows)}")
+          print(f"Date range: {rows[0]['date']} to {rows[-1]['date']}")
           PY
 
       - name: Commit history data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/513100-premium-history.json
+          git add data/513100-premium-history.json data/nasdaq100-index-history.json
           git diff --cached --quiet || (
-            git commit -m "Update 513100 premium history" &&
+            git commit -m "Update 513100 and Nasdaq-100 history data" &&
             git push
           )
