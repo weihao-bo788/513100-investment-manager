@@ -7,7 +7,7 @@
   "source": "Yahoo Finance",
   "source_url": "https://finance.yahoo.com/quote/%5ENDX/history/",
   "frequency": "daily_close",
-  "fetched_at_utc": "2026-12-21T06:19:11.419560+00:00",
+  "fetched_at_utc": "2026-12-21T11:15:17.600255+00:00",
   "record_count": 10385,
   "data": [
     {

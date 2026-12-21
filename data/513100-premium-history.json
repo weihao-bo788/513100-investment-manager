@@ -32579,10 +32579,20 @@
       "official_nav_premium_pct": null,
       "nav_valuation_date": null,
       "quality_status": "fresh"
+    },
+    {
+      "trading_date": "2026-12-21",
+      "close_price": 2.216,
+      "nav": null,
+      "iopv": 1.8581,
+      "indicative_premium_pct": 19.2616,
+      "official_nav_premium_pct": null,
+      "nav_valuation_date": null,
+      "quality_status": "fresh"
     }
   ],
   "meta": {
-    "as_of": "2026-12-21T14:15:00.013260+08:00",
+    "as_of": "2026-12-21T18:05:03.838623+08:00",
     "is_mock": false,
     "disclaimer": "数据仅供参考，可能延迟或有误；申购与交易以基金管理人和销售机构的最终规则为准。"
   }
