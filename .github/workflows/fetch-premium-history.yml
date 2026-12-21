@@ -20,6 +20,7 @@ jobs:
           python - <<'PY'
           import json
           import urllib.request
+          import time
           from pathlib import Path
 
           url = "https://qdiilens.com/v1/funds/513100/premium-history?range=all"
@@ -193,8 +194,18 @@ jobs:
                   headers={"User-Agent": "Mozilla/5.0"}
               )
 
-              with urllib.request.urlopen(request, timeout=60) as response:
-                  content = response.read().decode("utf-8-sig")
+              content = None
+
+              for attempt in range(4):
+                  try:
+                      with urllib.request.urlopen(request, timeout=120) as response:
+                          content = response.read().decode("utf-8-sig")
+                      break
+                  except Exception as error:
+                      print(f"{sid} attempt {attempt + 1} failed: {error}")
+                      if attempt == 3:
+                          raise
+                      time.sleep(10)
 
               reader = csv.DictReader(content.splitlines())
               rows = []
