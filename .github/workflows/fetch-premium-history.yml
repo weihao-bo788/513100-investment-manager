@@ -152,118 +152,104 @@ jobs:
           print("Latest date:", rows[-1]["date"])
           PY
 
+
       - name: Fetch FRED USD-CNY exchange-rate history
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
           python - <<'PY'
-          import csv
           import json
-          import urllib.request
+          import os
           import time
+          import urllib.parse
+          import urllib.request
           from datetime import datetime, timezone
           from pathlib import Path
 
+          api_key = os.environ.get("FRED_API_KEY", "").strip()
+          if not api_key:
+              raise ValueError("FRED_API_KEY GitHub Secret is missing")
+
           today = datetime.now(timezone.utc).date().isoformat()
+          sid = "DEXCHUS"
+          start_date = "2013-05-15"
 
-          series_list = [
-              {
-                  "id": "DEXCHUS",
-                  "name": "USD to CNY Exchange Rate",
-                  "start": "2013-05-15",
-                  "minimum": 2000,
-                  "output": "data/usdcny-fred-history.json",
-                  "note": "Daily CNY per USD, quoted at noon New York time; not Nasdaq closing-time FX."
-              }
-          ]
+          params = urllib.parse.urlencode({
+              "series_id": sid,
+              "api_key": api_key,
+              "file_type": "json",
+              "observation_start": start_date,
+              "observation_end": today,
+              "sort_order": "asc",
+              "limit": 100000
+          })
 
+          url = "https://api.stlouisfed.org/fred/series/observations?" + params
+          request = urllib.request.Request(
+              url,
+              headers={"User-Agent": "513100-investment-manager/1.0"}
+          )
 
-          for series in series_list:
-              sid = series["id"]
-              start_year = int(series["start"][:4])
-              end_year = int(today[:4])
-              all_rows = {}
+          payload = None
+          for attempt in range(3):
+              try:
+                  with urllib.request.urlopen(request, timeout=60) as response:
+                      payload = json.loads(response.read().decode("utf-8"))
+                  break
+              except Exception as error:
+                  print(f"FRED API attempt {attempt + 1} failed: {error}")
+                  if attempt == 2:
+                      raise
+                  time.sleep(5 * (attempt + 1))
 
-              for year in range(start_year, end_year + 1):
-                  chunk_start = max(series["start"], f"{year}-01-01")
-                  chunk_end = min(today, f"{year}-12-31")
+          observations = payload.get("observations", [])
+          rows = []
 
-                  url = (
-                      "https://fred.stlouisfed.org/graph/fredgraph.csv"
-                      f"?id={sid}&cosd={chunk_start}&coed={chunk_end}"
-                  )
+          for item in observations:
+              date = item.get("date")
+              value = item.get("value")
+              if not date or not value or value == ".":
+                  continue
+              rows.append({
+                  "date": date,
+                  "value": float(value)
+              })
 
-                  request = urllib.request.Request(
-                      url,
-                      headers={"User-Agent": "Mozilla/5.0"}
-                  )
+          rows.sort(key=lambda row: row["date"])
+          unique = {row["date"]: row for row in rows}
+          rows = sorted(unique.values(), key=lambda row: row["date"])
 
-                  content = None
+          if len(rows) < 2000:
+              raise ValueError(f"{sid}: insufficient records: {len(rows)}")
 
-                  for attempt in range(3):
-                      try:
-                          with urllib.request.urlopen(request, timeout=90) as response:
-                              content = response.read().decode("utf-8-sig")
-                          break
-                      except Exception as error:
-                          print(f"{sid} {year} attempt {attempt + 1} failed: {error}")
-                          if attempt == 2:
-                              raise
-                          time.sleep(5 * (attempt + 1))
+          if rows[0]["date"] > start_date:
+              raise ValueError(f"History starts too late: {rows[0]['date']}")
 
-                  reader = csv.DictReader(content.splitlines())
+          result = {
+              "series_id": sid,
+              "name": "USD to CNY Exchange Rate",
+              "source": "FRED API",
+              "source_url": "https://fred.stlouisfed.org/series/" + sid,
+              "frequency": "daily",
+              "start_date": rows[0]["date"],
+              "latest_date": rows[-1]["date"],
+              "record_count": len(rows),
+              "note": "Daily CNY per USD, quoted at noon New York time; not Nasdaq closing-time FX.",
+              "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
+              "data": rows
+          }
 
-                  if not reader.fieldnames or sid not in reader.fieldnames:
-                      raise ValueError(f"{sid} {year}: invalid CSV response")
+          output = Path("data/usdcny-fred-history.json")
+          output.parent.mkdir(parents=True, exist_ok=True)
+          output.write_text(
+              json.dumps(result, ensure_ascii=False, indent=2),
+              encoding="utf-8"
+          )
 
-                  chunk_count = 0
-
-                  for row in reader:
-                      date = row.get("observation_date")
-                      value = row.get(sid)
-
-                      if not date or not value or value == ".":
-                          continue
-
-                      all_rows[date] = {
-                          "date": date,
-                          "value": float(value)
-                      }
-                      chunk_count += 1
-
-                  print(f"{sid} {year}: {chunk_count} records")
-
-              rows = sorted(all_rows.values(), key=lambda x: x["date"])
-
-              if len(rows) < series["minimum"]:
-                  raise ValueError(
-                      f"{sid}: insufficient records: {len(rows)}"
-                  )
-
-              payload = {
-                  "series_id": sid,
-                  "name": series["name"],
-                  "source": "FRED",
-                  "source_url": "https://fred.stlouisfed.org/series/" + sid,
-                  "frequency": "daily",
-                  "start_date": rows[0]["date"],
-                  "latest_date": rows[-1]["date"],
-                  "record_count": len(rows),
-                  "note": series["note"],
-                  "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
-                  "data": rows
-              }
-
-              output = Path(series["output"])
-              output.parent.mkdir(parents=True, exist_ok=True)
-              output.write_text(
-                  json.dumps(payload, ensure_ascii=False, indent=2),
-                  encoding="utf-8"
-              )
-
-              print(
-                  f"{sid}: {len(rows)} records, "
-                  f"{rows[0]['date']} to {rows[-1]['date']}"
-              )
+          print(f"{sid}: {len(rows)} records")
+          print(f"Date range: {rows[0]['date']} to {rows[-1]['date']}")
           PY
+
       - name: Commit history data
         run: |
           git config user.name "github-actions[bot]"
