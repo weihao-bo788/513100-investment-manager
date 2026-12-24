@@ -52,7 +52,7 @@ jobs:
                   {"name":"mDataProp_3","value":"fund1"},{"name":"mDataProp_4","value":"valuationDate"},
                   {"name":"fundType","value":""},{"name":"fundCompanyShortName","value":""},
                   {"name":"fundCode","value":"513100"},{"name":"fundName","value":""},
-                  {"name":"startDate","value":"2013-05-01"},
+                  {"name":"startDate","value":"2013-04-01"},
                   {"name":"endDate","value":datetime.now(timezone.utc).date().isoformat()}
               ]
               r = s.get(eid_url, params={"aoData":json.dumps(ao_data,ensure_ascii=False)}, timeout=60)
@@ -94,12 +94,12 @@ jobs:
           probes = [
               ("f10_api","https://api.fund.eastmoney.com/f10/lsjz",{
                   "fundCode":"513100","pageIndex":"1","pageSize":"20",
-                  "startDate":"2013-05-01","endDate":datetime.now(timezone.utc).date().isoformat(),
+                  "startDate":"2013-04-01","endDate":datetime.now(timezone.utc).date().isoformat(),
                   "_":str(int(time.time()*1000))
               }),
               ("f10data_api","https://fundf10.eastmoney.com/F10DataApi.aspx",{
                   "type":"lsjz","code":"513100","page":"1","per":"20",
-                  "sdate":"2013-05-01","edate":datetime.now(timezone.utc).date().isoformat()
+                  "sdate":"2013-04-01","edate":datetime.now(timezone.utc).date().isoformat()
               }),
               ("pingzhongdata_js","https://fund.eastmoney.com/pingzhongdata/513100.js",{})
           ]
@@ -135,7 +135,7 @@ jobs:
               total=None
               while page<=250:
                   q={"fundCode":"513100","pageIndex":str(page),"pageSize":"100",
-                     "startDate":"2013-05-01","endDate":datetime.now(timezone.utc).date().isoformat(),
+                     "startDate":"2013-04-01","endDate":datetime.now(timezone.utc).date().isoformat(),
                      "_":str(int(time.time()*1000))}
                   pr=s.get("https://api.fund.eastmoney.com/f10/lsjz",params=q,
                            headers={"Referer":"https://fundf10.eastmoney.com/jjjz_513100.html"},timeout=45)
