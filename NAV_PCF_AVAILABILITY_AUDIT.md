@@ -143,3 +143,24 @@ https://bsp.sseinfo.com/admin/static/public/2024-06-07/1fb00bf6492f41fa8aafbadd4
 1. 通过官方公开页面的实际网络请求，确认513100 ETF PCF栏目是否有独立数据接口及历史日期参数；
 2. 查证上证金融数据公告文件API的产品目录是否包含“ETF公告申购赎回清单/PCF”，以及更新时间是公告元数据入库时间、文件更新时间还是首次对外发布时间；
 3. 若产品范围不覆盖PCF，则不将该API作为PCF证据源；转向交易所历史归档申请/官方数据服务咨询，或继续采用保守B类时间假设。
+
+## 9. 513100上交所专属详情页入口参数复核（2026-12-25）
+
+已核对上交所当前页面：
+- 列表页：https://www.sse.com.cn/disclosure/fund/etflist/
+- 513100专属详情页基础地址：https://www.sse.com.cn/disclosure/fund/etflist/detail.shtml?fundid=513100
+- 可交叉验证的完整入口形式：https://www.sse.com.cn/disclosure/fund/etflist/detail.shtml?type=185&fundid=513100&etfClass=2
+
+公开的其他ETF历史链接也采用 type + fundid + etfClass 参数形式，例如：
+- https://www.sse.com.cn/disclosure/fund/etflist/detail.shtml?type=185&fundid=512710&etfClass=2
+- https://www.sse.com.cn/disclosure/fund/etflist/detail.shtml?type=557&fundid=513310&etfClass=33
+
+本次网页检索打开不带完整参数的513100页面时，只能读取到页面标题和空白内容占位；搜索索引和公开示例支持完整参数形式。但三个参数只定位ETF类别和基金代码，没有日期字段。页面由动态内容填充，当前可见网页抽取结果未暴露历史PCF数据请求地址或日期分页参数。
+
+因此：
+- 已确认更完整的官方详情页入口参数；
+- 尚未发现可验证的历史日期查询参数；
+- 尚未确认动态页面实际XHR/API接口；
+- 不可据此声称历史PCF接口不存在，也不可猜测接口名或参数。
+
+下一步应取得页面实际浏览器网络请求（XHR/Fetch）或可读页面脚本资源，识别数据请求的真实URL、请求方法、参数和返回字段；随后用513100多个历史日期做只读验证，并检查是否包含上传/更新时间字段。当前网页文本抓取能力不足以看到这些动态请求，因此这一步仍是待取证项。
