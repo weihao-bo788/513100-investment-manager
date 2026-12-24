@@ -651,3 +651,35 @@ https://github.com/weihao-bo788/513100-investment-manager/actions/workflows/audi
 下一阶段应优先完成2026年可见Release逐日覆盖审计：将231条Release日期与权威交易日历逐日对照，列明缺失/多余日期，并尽可能对全部可用日期批量验证513100文件存在率与GT镜像一致率。时间证据仍需独立寻找交易所历史标志文件（.flg）或其他可验证的历史实际发布时间/接收时间记录。
 
 **正式回测状态：仍未达到启动条件。** 本节只通过三个日期的PCF文件内容交叉核验，不证明历史盘前可用时间；不得将Release发布时间或现抓取HTTP Date代替历史可用时间。NAV首次公开时间问题也仍需按既定A/B/C证据分层处理。
+
+
+## 23. 建立第三方PCF Release全年覆盖审计工作流（2026-12-25）
+
+在第22节三个日期的原始XML逐字节交叉核验通过后，新增下一阶段只读审计工具，用于回答“公开第三方归档的Release日期是否覆盖了其期间内的每一个交易日”，避免把Release条数直接当作交易日覆盖率。
+
+### 23.1 新增文件
+- 脚本：`scripts/audit_pcf_release_coverage.py`
+- 工作流：`.github/workflows/audit-pcf-release-coverage.yml`
+- 脚本提交：`b0f175550fa0dc3a89da6976224556af47314bab`
+- 工作流提交：`cda022ccb325c0e13e9c53baece77f1fb763d69a`
+- 最终脚本blob SHA（重新读取main分支核实）：`51d9d4ec5cfab630170bc87fa437a756d9fcf772`
+- 最终工作流blob SHA（重新读取main分支核实）：`a8b9f82a2e1c9284550f6ea056f0e1344ec8de24`
+
+### 23.2 审计逻辑
+工作流手动触发，运行时：
+1. 分页读取公开项目`y1han/china_etf_pcf`全部GitHub Releases；
+2. 识别YYYYMMDD日期标签，并逐条确认是否存在同名`YYYYMMDD.zip`资产；
+3. 使用`exchange_calendars`的XSHG日历作为辅助参考交易日历，按Release首末日期范围生成参考交易日集合；
+4. 分别计算参考交易日有Release、有同名ZIP资产的日期集合；
+5. 输出缺少Release的参考交易日、缺少ZIP资产的日期、非参考交易日Release、重复/异常标签、按月资产数及Release发布时间分布；
+6. 将完整逐Release记录和摘要JSON上传为Artifact，并另存报告SHA-256。
+
+### 23.3 方法限制
+XSHG日历来自`exchange_calendars`软件包，是辅助参考日历，不是上交所官方原始交易日历。工作流输出会明确标记这一点；若发现差异，必须再用上交所官方交易日历或公告核实后才能定论。该工作流目前只审计Release日期和ZIP资产存在性，不会下载全部数百MB至GB级历史ZIP，也不证明每个ZIP都含有513100 XML；后续仍需分层批量核验513100文件存在率与镜像一致率。
+
+GitHub Release的`published_at`仍仅作第三方归档完成/发布时点统计，绝不作为交易所PCF盘前可用时间。该工作流尚待用户手动触发，当前没有实际覆盖率结果。
+
+### 23.4 下一步
+手动运行本工作流并取得Artifact后，先审计2026年Release对照交易日历的缺口；随后按月份/季度分层抽样或分批检查ZIP中的513100 XML。任何覆盖结果均与历史实际可用时间审计分开报告。
+
+本节只新增覆盖率审计工具，不改变正式回测门槛；正式回测仍未获准启动。
