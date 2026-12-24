@@ -591,3 +591,63 @@ https://github.com/weihao-bo788/513100-investment-manager/actions/workflows/audi
 进入Run workflow后，输入默认保留`20260303,20260715,20261224`，再点击绿色Run workflow。完成后检查每个日期独立目录中的报告与原始文件。
 
 本次扩展仍只针对文件内容一致性；不构成历史盘前发布时间证据，不改变正式回测的时间可用性门槛。
+
+
+## 22. 多日期第三方PCF交叉核验真实运行通过（2026-12-25）
+
+### 22.1 工作流运行与Artifact完整性
+修复输出目录创建逻辑后，用户重新手动触发多日期只读工作流。GitHub Actions实际结果：
+- Workflow：Third-party PCF cross-check (read-only)
+- Workflow ID：467178580
+- Run ID：51642354151
+- Run number：3
+- Head commit：`5fd3cc7215e88498a8dd0687a7186f279007a7f9`
+- 结果：completed / success
+- Job：cross-check；下载与比较多份原始PCF XML、上传证据Artifact等步骤全部成功。
+- Artifact ID：17791755945
+- Artifact名称：third-party-pcf-multi-date-cross-check
+- Artifact大小：13,624,293 bytes
+- Artifact SHA-256：`c9858360a72f2959ffade266c06472208550878f26a6dda2c307f5302ee34a1c`
+- 下载后重新计算Artifact ZIP SHA-256，与GitHub Artifact摘要完全一致。
+- Artifact内三个日期均有各自的ZIP、513100 XML、GT基金镜像原始响应及audit-report.json；无日期目录缺失。
+
+### 22.2 三个日期的实际核验结果
+
+| 交易日 | PCF PreTradingDay | NAV | NAVperCU | RecordNumber / 成分节点数 | XML字节数 |
+|---|---|---:|---:|---:|---:|
+| 2026-03-03 | 2026-02-27 | 1.7264 | 1,726,440.01 | 101 / 101 | 43,119 |
+| 2026-07-15 | 2026-07-13 | 1.9839 | 1,983,924.28 | 103 / 103 | 44,075 |
+| 2026-12-24 | 2026-12-22 | 1.8381 | 919,029.35 | 101 / 101 | 42,770 |
+
+三个日期均满足：
+- GitHub Release ZIP资产实际下载成功，实际SHA-256与Release资产元数据提供的预期摘要一致；
+- ZIP内唯一匹配到513100原始文件`SH/513100.SH.xml`；
+- XML根节点为`SSEPortfolioCompositionFile`；
+- fund_code均为513100，TradingDay均与请求日期一致；
+- GT基金镜像均HTTP 200；
+- 第三方归档XML与GT基金镜像文件大小一致、SHA-256完全一致，即逐字节一致；
+- fund_code、TradingDay、PreTradingDay、NAV、NAVperCU、RecordNumber等核心字段逐项一致。
+
+各日期XML SHA-256：
+- 2026-03-03：`9fcc97d2f3db165f2d5f75ba078325c04125e1b102680ff18075540b383f1ed0`
+- 2026-07-15：`453607e5a25a2bb1811c21bf024aa9151840b92031f1369c814bb936ac7f46b4`
+- 2026-12-24：`d05c0e8d9228a58edd6e84e7efc768acf5beaa4a295dddeccf53e06da10977bd`
+
+### 22.3 时间戳审计边界
+三个第三方GitHub Release的北京时间发布时间分别为：
+- 2026-03-03：13:02:38；
+- 2026-07-15：12:56:53；
+- 2026-12-24：10:51:25。
+
+均晚于当日开盘。这些时间仍然只代表第三方归档Release发布时间，不是上交所PCF定义文件上传时间、交易系统公告文件生成时间、证通云盘分发时间或市场参与者首次可用时间。GT镜像响应的HTTP Date是本轮抓取时刻，Last-Modified和ETag均缺失，也不能补足历史发布时间证据。
+
+### 22.4 结论与后续工作
+本次多日期真实运行证明：
+1. 修复后的多日期工作流可正常运行，三个日期均完成下载、解压、XML解析、资产摘要校验和镜像逐字节交叉核验；
+2. 这三个跨年内时期的抽样日期中，第三方归档与GT基金镜像的513100原始PCF文件完全一致；
+3. 这只是三个指定样本，不是随机样本，也不是2026全年逐交易日覆盖率证明，更不能外推到2013年以来全部历史日期；
+4. 第三方归档的Release发布时间晚于开盘，不具备PCF盘前可用时间证明力。
+
+下一阶段应优先完成2026年可见Release逐日覆盖审计：将231条Release日期与权威交易日历逐日对照，列明缺失/多余日期，并尽可能对全部可用日期批量验证513100文件存在率与GT镜像一致率。时间证据仍需独立寻找交易所历史标志文件（.flg）或其他可验证的历史实际发布时间/接收时间记录。
+
+**正式回测状态：仍未达到启动条件。** 本节只通过三个日期的PCF文件内容交叉核验，不证明历史盘前可用时间；不得将Release发布时间或现抓取HTTP Date代替历史可用时间。NAV首次公开时间问题也仍需按既定A/B/C证据分层处理。
