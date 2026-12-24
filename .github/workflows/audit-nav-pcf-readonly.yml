@@ -87,6 +87,47 @@ jobs:
           except Exception as e:
               report["eid"]={"error":repr(e)}
 
+          # Probe independent Eastmoney/Tiantian NAV endpoints for cross-checking.
+          # These endpoints provide NAV dates/values; their response timestamps are NOT
+          # treated as historical public-availability timestamps.
+          eastmoney = {"fund_code":"513100","availability_time_evidence":False,"probes":{}}
+          probes = [
+              ("f10_api","https://api.fund.eastmoney.com/f10/lsjz",{
+                  "fundCode":"513100","pageIndex":"1","pageSize":"20",
+                  "startDate":"2013-05-01","endDate":datetime.now(timezone.utc).date().isoformat(),
+                  "_":str(int(time.time()*1000))
+              }),
+              ("f10data_api","https://fundf10.eastmoney.com/F10DataApi.aspx",{
+                  "type":"lsjz","code":"513100","page":"1","per":"20",
+                  "sdate":"2013-05-01","edate":datetime.now(timezone.utc).date().isoformat()
+              }),
+              ("pingzhongdata_js","https://fund.eastmoney.com/pingzhongdata/513100.js",{})
+          ]
+          for name,url,params in probes:
+              try:
+                  headers={"Referer":"https://fundf10.eastmoney.com/jjjz_513100.html",
+                           "Accept":"application/json, text/javascript, */*; q=0.01"}
+                  rr=s.get(url,params=params,headers=headers,timeout=45)
+                  raw=rr.content
+                  (out/f"eastmoney-{name}-raw.bin").write_bytes(raw)
+                  item={"url":rr.url,"status":rr.status_code,
+                        "content_type":rr.headers.get("Content-Type"),
+                        "response_bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),
+                        "body_preview":raw[:3500].decode("utf-8",errors="replace")}
+                  try:
+                      data=rr.json()
+                      item["json_top_level_keys"]=sorted(data.keys()) if isinstance(data,dict) else []
+                      if isinstance(data,dict):
+                          item["total_count"]=data.get("TotalCount") or data.get("totalCount")
+                          item["data_keys"]=sorted(data.get("Data",{}).keys()) if isinstance(data.get("Data"),dict) else []
+                          item["sample_data"]=data.get("Data",{}).get("LSJZList",[])[:3] if isinstance(data.get("Data"),dict) else []
+                  except Exception as e:
+                      item["json_parse_error"]=repr(e)
+                  eastmoney["probes"][name]=item
+              except Exception as e:
+                  eastmoney["probes"][name]={"error":repr(e)}
+          report["eastmoney"]=eastmoney
+
           # Check each weekday from 2019-12-01 to the run date. 404 is treated as
           # unavailable/non-trading until reconciled with an authoritative calendar.
           start=date(2019,12,1); end=datetime.now(timezone.utc).date()
