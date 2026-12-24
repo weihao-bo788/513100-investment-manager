@@ -6,7 +6,7 @@ on:
       trade_dates:
         description: "Comma-separated trading dates with public archive releases (YYYYMMDD)"
         required: true
-        default: "20260303,20260715,20261224"
+        default: "20260121,20260211,20260317,20260416,20260519,20260615,20260716,20260817,20260915,20261020,20261116,20261214"
 
 permissions:
   contents: read
