@@ -10,7 +10,7 @@ PAGE = "https://etf.sse.com.cn/fundlist/funddetail/index.shtml"
 OUT = Path("sse-etf-page-audit")
 OUT.mkdir(exist_ok=True)
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
-KEYWORDS = re.compile(r"downloadETF2Bulletin|etfDownload|query\\.sse\\.com\\.cn|fundCode|FUNDID|申购赎回清单|PCF|history|历史公告", re.I)
+KEYWORDS = re.compile(r"downloadETF2Bulletin|etfDownload|query\.sse\.com\.cn|fundCode|FUNDID|申购赎回清单|PCF|history|历史公告", re.I)
 
 class Scripts(HTMLParser):
     def __init__(self): super().__init__(); self.src=[]
