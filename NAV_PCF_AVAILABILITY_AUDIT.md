@@ -1209,3 +1209,31 @@ GitHub Release资产端点不支持当前Range读取方法，故新增完整下�
 - 已补充仅针对2026-08-25的API限流回退：使用此前已核实的公开Release ZIP直链，并以先前从Release资产元数据取得且核对过的SHA-256 `7923cb7b22641556177be81c1e6ad4b312dee752b86ea294c75daf30e8121c27` 校验；随后执行ZIP成员路径诊断和GT镜像独立请求。
 - 更新脚本提交：`70c3adb265d894382f521c42efe0a0a8042d45b0`；脚本blob SHA `ca8d9924710f80e4c9e6b350fa0a65688651805e`。
 - 回退逻辑尚未运行，最终诊断仍待取证。
+
+
+## 40. 2026-08-25专项复核：ZIP内文件存在，旧匹配规则误报（2026-12-25）
+
+### 本次运行与Artifact完整性
+- Workflow Run：`51647859514`，`completed / success`，Head commit `3adad055c2a3200c248ae1880d4bfc21891d5001`。
+- Artifact ID：`17793890395`，大小3,451 bytes。
+- Artifact ZIP SHA-256：`20a944bcb7d7e7ebe60eca5b0fd90e3c7db651460b23f744cbde110dd1778752`，与GitHub Artifact API digest一致。
+- 内部JSON SHA-256：`a50faae3bf197b7f37696ffd968da944d6c3458a988c4269e3f615a3bd490a5b)，与sidecar一致。
+- 汇总：`date_count=1`、`pass_count=1`、`review_count=0`、`error_count=0`。
+
+### 2026-08-25核验结果
+- 公开Release ZIP下载HTTP 200，4,754,299 bytes；SHA-256实际值与预期值完全一致：`7923cb7b22641556177be81c1e6ad4b312dee752b86ea294c75daf30e8121c27`。
+- ZIP共1,633个条目，目标文件实际存在，成员路径为`SH/513100.xml`。此前程序只识别`513100.SH.xml`，因文件名匹配规则过窄而误报缺档；不是第三方ZIP缺少该日PCF。
+- 提取XML大小43,659 bytes，SHA-256：`e478083dd1ef920ae1665e06cb43a2834764eec3402231f3266360f49ee488a9`。
+- XML字段：root tag `SSEPortfolioCompositionFile`；FundInstrumentID `513100`；TradingDay `20260825`；PreTradingDay `20260821`；NAV `1.9816`；NAVperCU `1981561.59`；RecordNumber 102；Component节点102。
+- GT基金镜像HTTP 200，43,659 bytes；镜像SHA-256与归档XML完全一致；核心字段全部一致；`xml_byte_identical_to_gtfund=true`、`core_fields_match=true`。
+- 最终状态：pass。该日期应从“第三方归档缺档待查”更正为“归档文件存在且与GT镜像逐字节一致”。
+
+### 程序修复
+- 已修正`scripts/audit_pcf_zip_batch.py`的成员匹配逻辑，按文件basename同时识别`513100.xml`和`513100.SH.xml`。
+- 修复提交：`3adad055c2a3200c248ae1880d4bfc21891d5001`；脚本blob SHA：`06fb55a3a3d82dd708e131d40c8fdb711fcd1ac8`。
+- 本次运行使用该提交，且以实际Artifact内部JSON确认单日结果pass。
+
+### 对此前结论的更正与边界
+第38节关于2026-08-25“未找到目标XML/缺档待查”的描述已被本节后续专项结果推翻，应以本节为准。第五批14/15的历史运行汇总仍准确反映当时旧脚本输出，但2026-08-25不应继续计作数据缺档；按修复后的单日专项结果，该日期内容核验通过。
+
+本次通过只证明第三方ZIP内PCF文件可完整提取，且与GT基金镜像逐字节一致；仍不证明该PCF在2026-08-25开盘前何时首次公开或市场参与者何时可用。历史盘前首次可用时间证据缺口没有因此解决，正式回测仍暂缓。
