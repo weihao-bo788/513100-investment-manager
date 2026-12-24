@@ -1,0 +1,31 @@
+name: Third-party PCF release coverage audit (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check requests exchange-calendars
+      - name: Audit all public Release dates against XSHG reference calendar
+        run: python scripts/audit_pcf_release_coverage.py
+      - name: Upload coverage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-pcf-release-coverage
+          path: pcf-release-coverage/
+          if-no-files-found: warn
+          retention-days: 30
