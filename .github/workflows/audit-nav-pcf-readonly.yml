@@ -215,6 +215,15 @@ jobs:
                       p=s.get(base+ds,timeout=25,allow_redirects=True)
                       checked+=1
                       item["status"]=p.status_code
+                      # Preserve transport/cache metadata as evidence candidates.
+                      # HTTP Date is retrieval time; Last-Modified may be origin metadata,
+                      # but neither is automatically treated as historical public time.
+                      item["final_url"]=p.url
+                      item["http_headers"]={k:p.headers.get(k) for k in [
+                          "Date","Last-Modified","ETag","Age","Cache-Control",
+                          "Expires","Content-Type","Content-Length","Server","Via",
+                          "X-Cache","X-Served-By"
+                      ] if p.headers.get(k) is not None}
                       if p.status_code==200 and p.content:
                           counts["200"]+=1
                           if ds in official_reference_sessions: session_200_dates.append(ds)
@@ -232,7 +241,7 @@ jobs:
                                   m=re.search(fr"(?m)^{key}=(.*)$",txt)
                                   if m:item[key]=m.group(1).strip()
                           item["bytes"]=len(raw); item["sha256"]=hashlib.sha256(raw).hexdigest()
-                          daily_index.append({k:item.get(k) for k in ["date","format","FundInstrumentID","Fundid1","TradingDay","PreTradingDay","NAV","NAVperCU","RecordNumber","Recordnum","Publish","CreationRedemption","CashComponent","EstimateCashComponent","bytes","sha256"]})
+                          daily_index.append({k:item.get(k) for k in ["date","format","FundInstrumentID","Fundid1","TradingDay","PreTradingDay","NAV","NAVperCU","RecordNumber","Recordnum","Publish","CreationRedemption","CashComponent","EstimateCashComponent","bytes","sha256","final_url","http_headers"]})
                           td=item.get("TradingDay")
                           if td and td.replace("-","")!=ds:
                               mismatches+=1; anomalies.append({"date":ds,"issue":"TradingDay mismatch","value":td})
