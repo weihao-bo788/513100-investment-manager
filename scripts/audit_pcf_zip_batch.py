@@ -37,7 +37,7 @@ a=ap.parse_args()
 dates=[]
 for x in a.dates.split(","):
     x=x.strip()
-    if not re.fullmatch(r"20\\d{6}",x): raise SystemExit(f"Invalid date {x}")
+    if not re.fullmatch(r"20\d{6}",x): raise SystemExit(f"Invalid date {x}")
     datetime.strptime(x,"%Y%m%d")
     if x not in dates: dates.append(x)
 records=[]
