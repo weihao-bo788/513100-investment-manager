@@ -1033,3 +1033,44 @@ GitHub Release资产端点不支持当前Range读取方法，故新增完整下�
 下一次手动运行入口：`https://github.com/weihao-bo788/513100-investment-manager/actions/workflows/audit-pcf-zip-batch.yml`。
 
 **审计状态：** 第二批20/20通过；第三批15日已准备，等待手动运行。历史PCF盘前首次可用时间仍未得到逐日证明，正式回测仍未达到启动条件。
+
+
+## 34. 第三批15个交易日PCF完整下载与镜像逐字节核验（2026-12-24实际运行）
+
+### Workflow与Artifact
+- Workflow：Third-party PCF full-download batch audit (read-only)，Workflow ID `467197428`。
+- Run #3：`51645720909`，`workflow_dispatch`，`completed / success`；Head commit `5a248ab95ffa3bc91abe40ce810fd0d0eac8d64b`。
+- Job `audit`及“Download and verify selected daily ZIPs”“Upload compact evidence”步骤均成功。
+- Artifact ID `17792935685`，名称`third-party-pcf-full-download-batch`，大小37,930 bytes。
+- Artifact ZIP SHA-256 `60ee295f095ca698078ccfb84c9de628a49a6f5df84b943aca3755e4c80fe955`，与GitHub Artifact API digest一致。
+- JSON报告`batch-audit-report.json` SHA-256 `1bc25e587dd26294276e40c9d1d5f330bfbfeb12ba3be95239ef97903d85a83e`，与包内sidecar一致。
+- 只读审计；报告生成时间2026-12-24T18:40:34.034026Z。
+
+### 15日结果
+`date_count=15`，`pass_count=15`，`review_count=0`，`error_count=0`。每个日期均通过：完整下载日度ZIP；实际ZIP SHA-256与Release asset digest一致；唯一匹配`SH/513100.SH.xml`；根节点`SSEPortfolioCompositionFile`、fund_code=513100、TradingDay匹配；GT基金镜像HTTP 200；两边XML字节数及SHA-256完全一致；核心字段一致。
+
+| TradingDay | PreTradingDay | NAV | RecordNumber / 成分节点数 | XML字节数 | 结果 |
+|---|---|---:|---:|---:|---|
+| 2026-10-28 | 2026-10-26 | 1.9582 | 101 / 101 | 43,014 | pass |
+| 2026-10-27 | 2026-10-23 | 1.9378 | 101 / 101 | 43,020 | pass |
+| 2026-10-26 | 2026-10-22 | 1.9384 | 101 / 101 | 43,020 | pass |
+| 2026-10-23 | 2026-10-21 | 1.9960 | 101 / 101 | 43,016 | pass |
+| 2026-10-22 | 2026-10-20 | 1.9741 | 101 / 101 | 43,020 | pass |
+| 2026-10-21 | 2026-10-19 | 1.9770 | 101 / 101 | 43,011 | pass |
+| 2026-10-20 | 2026-10-16 | 1.9548 | 101 / 101 | 43,012 | pass |
+| 2026-10-19 | 2026-10-15 | 2.0057 | 101 / 101 | 43,019 | pass |
+| 2026-10-16 | 2026-10-14 | 2.0067 | 101 / 101 | 43,019 | pass |
+| 2026-10-15 | 2026-10-13 | 2.0494 | 101 / 101 | 43,022 | pass |
+| 2026-10-14 | 2026-10-12 | 2.0563 | 101 / 101 | 43,020 | pass |
+| 2026-10-13 | 2026-10-09 | 2.0715 | 101 / 101 | 43,014 | pass |
+| 2026-10-12 | 2026-10-08 | 2.0622 | 101 / 101 | 43,019 | pass |
+| 2026-10-09 | 2026-09-30 | 2.0409 | 101 / 101 | 42,911 | pass |
+| 2026-10-08 | 2026-09-29 | 2.0379 | 101 / 101 | 43,024 | pass |
+
+### 第三方归档发布时间的独立核对
+从GitHub Releases API逐条读取这15个标签的`published_at`。换算北京时间后，15/15均晚于当日09:30（范围约14:22至17:57）。这些时间仅代表第三方GitHub Release发布时间，不是上交所文件生成时间、证通云盘分发时间或市场首次可用时间；不得据此回填PCF盘前可用时刻。
+
+### 解释边界
+本批确认15日归档ZIP与GT基金镜像内容逐字节一致，且ZIP摘要通过验证，增强PCF内容完整性和镜像一致性证据；不能证明对应交易日盘前已公开。该批与此前批次有部分抽样日期重叠，不应将批次数简单相加当作独立交易日覆盖总量。
+
+**阶段结论：** 第三批15/15通过；历史逐日PCF首次市场可用时间仍未证明，正式回测仍未达到启动条件。
