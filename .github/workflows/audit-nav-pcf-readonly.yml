@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Install dependency
-        run: python -m pip install --disable-pip-version-check requests
+        run: python -m pip install --disable-pip-version-check requests exchange-calendars
 
       - name: Audit EID and scan weekday PCF availability
         run: |
@@ -21,6 +21,7 @@ jobs:
           from pathlib import Path
           from datetime import datetime, timezone, date, timedelta
           import requests
+          import exchange_calendars as xc
 
           out = Path("audit-output")
           out.mkdir(exist_ok=True)
@@ -93,6 +94,10 @@ jobs:
           counts={"200":0,"404":0,"other_http":0,"errors":0}
           samples=[]; anomalies=[]; yearly_first={}
           checked=0; mismatches=0
+          http_404_dates=[]; session_200_dates=[]; session_404_dates=[]; non_session_200_dates=[]
+          daily_index=[]
+          xshg=xc.get_calendar("XSHG")
+          official_reference_sessions={d.strftime("%Y%m%d") for d in xshg.sessions_in_range(start.isoformat(),end.isoformat())}
           day=start
           while day<=end:
               if day.weekday()<5:
@@ -104,6 +109,8 @@ jobs:
                       item["status"]=p.status_code
                       if p.status_code==200 and p.content:
                           counts["200"]+=1
+                          if ds in official_reference_sessions: session_200_dates.append(ds)
+                          else: non_session_200_dates.append(ds)
                           raw=p.content
                           txt=raw.decode("utf-8",errors="replace")
                           if b"<SSEPortfolioCompositionFile" in raw:
@@ -117,6 +124,7 @@ jobs:
                                   m=re.search(fr"(?m)^{key}=(.*)$",txt)
                                   if m:item[key]=m.group(1).strip()
                           item["bytes"]=len(raw); item["sha256"]=hashlib.sha256(raw).hexdigest()
+                          daily_index.append({k:item.get(k) for k in ["date","format","FundInstrumentID","Fundid1","TradingDay","PreTradingDay","NAV","NAVperCU","RecordNumber","Recordnum","Publish","CreationRedemption","CashComponent","EstimateCashComponent","bytes","sha256"]})
                           td=item.get("TradingDay")
                           if td and td.replace("-","")!=ds:
                               mismatches+=1; anomalies.append({"date":ds,"issue":"TradingDay mismatch","value":td})
@@ -130,6 +138,8 @@ jobs:
                               anomalies.append({"date":ds,"issue":"legacy missing Fundid1"})
                       elif p.status_code==404:
                           counts["404"]+=1
+                          http_404_dates.append(ds)
+                          if ds in official_reference_sessions: session_404_dates.append(ds)
                       else:
                           counts["other_http"]+=1
                           item["body_preview"]=p.text[:300]
@@ -147,11 +157,20 @@ jobs:
           report["pcf_scan"]={
               "start_date":start.isoformat(),"end_date":end.isoformat(),
               "weekdays_checked":checked,"counts":counts,
+              "xshg_calendar_reference":"exchange_calendars XSHG calendar (secondary reference, not exchange-published raw calendar)",
+              "reference_trading_sessions":len(official_reference_sessions),
+              "pcf_200_on_reference_sessions":len(session_200_dates),
+              "pcf_404_on_reference_sessions":len(session_404_dates),
+              "pcf_404_on_non_sessions":len(http_404_dates)-len(session_404_dates),
+              "reference_sessions_without_pcf_200":sorted(official_reference_sessions-set(session_200_dates)),
+              "pcf_200_outside_reference_sessions":sorted(non_session_200_dates),
+              "http_404_dates":http_404_dates,
               "yearly_first_successful_sample":yearly_first,
               "sample_successes":samples,"trading_day_mismatches":mismatches,
               "anomalies_first_200":anomalies[:200],
               "caveat":"Weekday HTTP 404 is not automatically a missing trading-day PCF; it may be a market holiday or unavailable file. Reconcile against an authoritative exchange calendar before calculating coverage."
           }
+          (out/"pcf-daily-index.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False)+"\\n" for x in daily_index),encoding="utf-8")
           (out/"audit-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
           print(json.dumps({"eid":report["eid"],"pcf_scan":report["pcf_scan"]},ensure_ascii=False,indent=2))
           PY
