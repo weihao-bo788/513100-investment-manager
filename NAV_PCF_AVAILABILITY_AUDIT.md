@@ -1361,3 +1361,24 @@ Tushare公开接口文档etf_bs_sh_detail称，沪市ETF每日盘前申赎清单
 - 本轮没有新增任何可证明历史PCF盘前可用的逐日时间戳；正式回测仍暂不启动。
 
 下一步优先取得上交所旧版详情页的真实浏览器XHR/Fetch请求及PCF下载链接，使用513100已知日期做只读探测；若请求只返回当前/最近公告，则记录为接口能力边界，转向上交所技术支持申请历史上传/分发日志样本。第三方PCF内容批次核验可继续作为独立的数据完整性工作线，但不与时间证据混为一谈。
+
+
+## 45. 上交所PCF下载端点的独立代码取证：公开调用路径为当前快照接口（2026-12-25）
+
+通过GitHub代码检索，找到一个独立ETF数据下载项目对上交所PCF下载流程的实现与说明：
+
+- 代码文件：https://github.com/yuqiii-wang/oxpicious-trading/blob/main/downloads/etf/sse/composition/__main__.py
+- 文件说明的页面入口：上交所旧版ETF详情页（FUNDID参数）；PCF下载地址为 `https://query.sse.com.cn/etfDownload/downloadETF2Bulletin.do?fundCode={code}`。
+- 代码以fundCode作为请求参数获取XML，解析TradingDay、NAV、NAVperCU及成分证券；其文档明确说明该下载端点只提供当前交易日PCF快照，没有历史日期参数。
+- 该项目把下载结果按XML内TradingDay保存；它没有取得历史逐日文件，也没有记录交易所服务器上传时间或证通云盘分发时间。
+
+证据等级与限制：这是第三方开源项目对公开端点的实现记录，不是上交所官方接口说明，也不是本项目对该端点的直接服务端响应抓包。因此可作为“公开下载端点可能只返回当前快照、未见历史日期参数”的独立线索，不能据此证明上交所内部不存在历史归档或其他未公开/授权接口。
+
+本次与第44节的上交所旧版详情页页面结构相互印证：公开页面能显示最新PCF并提供下载入口，但目前未找到可复现的历史日期查询参数。下一步应将该端点作为当前快照接口记录，并避免反复尝试猜测日期参数；重点转向取得浏览器Network面板实际请求记录、上交所历史档案导出，或官方对历史上传/分发日志的书面答复。
+
+参考：
+- 上交所PCF下载端点（由第三方代码记录）：https://query.sse.com.cn/etfDownload/downloadETF2Bulletin.do?fundCode=513100
+- 第三方实现代码：https://github.com/yuqiii-wang/oxpicious-trading/blob/main/downloads/etf/sse/composition/__main__.py
+- 上交所2010年通知关于历史文件留存的规定：https://www.sse.com.cn/assortment/fund/etf/rules/c/c_20150911_3985183.shtml
+
+**结论：** 目前已找到的公开PCF下载路径没有证据支持按历史日期直接回溯；历史留存规则仍然存在，但历史文件及其时间元数据的公众可访问性未证实。正式回测门槛不变，继续暂缓。
