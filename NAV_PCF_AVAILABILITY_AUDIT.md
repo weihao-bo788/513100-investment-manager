@@ -855,3 +855,30 @@ https://www.sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.sht
 后续时间证据应优先争取上交所/证通云盘原始`.flg`文件、市场机构历史接收日志或基金公司/交易所书面确认其历史保留范围。即使取得Creation Time，也只能先视为文件生成时刻；仍须论证它何时对市场参与者可下载/可用。
 
 **正式回测仍未达到启动条件。** 本节新增了更低成本的归档成员覆盖检查和更精确的时间字段语义，不产生任何逐日历史盘前可用时间证据。
+
+
+## 28. 231个ZIP中央目录Range读取实测失败，改用摘要校验的分批完整下载（2026-12-25）
+
+### 28.1 实际运行结果
+- Workflow：Third-party PCF ZIP entry coverage audit (read-only)
+- Run ID：`51643892640`；状态：completed/success
+- Artifact ID：`17790659840`；大小：39,658 bytes
+- Artifact SHA-256：`d46d95b024f267f077686fcb144b63a2b2f48fc88b0c152f4d0e31139c6f9998`
+- 231/231个Release均有对应ZIP资产。
+- HTTP Range中央目录读取成功：0/231；全部返回`501 Unsupported client range`。
+- 因此513100 XML存在性结果为**未能判定**，不是0/231文件存在，也不是231份均缺失。
+
+### 28.2 改用分批完整下载核验
+GitHub Release资产端点不支持当前Range读取方法，故新增完整下载但只保留精简证据的批次工作流：
+- 脚本：`scripts/audit_pcf_zip_batch.py`
+- 脚本最终blob SHA：`891be52740254826c016a4f62e282d6e2e0098dd`
+- Workflow：`.github/workflows/audit-pcf-zip-batch.yml`
+- Workflow最终blob SHA：`2a7746f8ce3e76768cde7798931264b047b45307`
+- Workflow名称：Third-party PCF full-download batch audit (read-only)
+- 默认首批20个日期：2026-12-24至2026-11-26（按指定交易日列表）
+- 每日完整下载ZIP后，核对GitHub Release资产SHA-256；解压并要求唯一513100 XML；核对fund_code和TradingDay；再与GT基金镜像比较原始XML SHA-256及核心字段。
+- Artifact只保存XML小文件和JSON/摘要报告，不保存整份ZIP或镜像原始响应；每批建议15-25个日期，避免一次性下载约1 GiB。
+
+该批次工具已经提交并读取复核，但尚未运行。其输出仍然只验证归档内容和第三方镜像一致性，不证明历史盘前首次可用时间。
+
+**正式回测仍未达到启动条件。**
