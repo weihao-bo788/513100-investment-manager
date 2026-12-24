@@ -1,0 +1,40 @@
+name: Third-party PCF cross-check (read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      trade_date:
+        description: "Trading date with a public archive release (YYYYMMDD)"
+        required: true
+        default: "20261224"
+
+permissions:
+  contents: read
+
+jobs:
+  cross-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependency
+        run: python -m pip install --disable-pip-version-check requests
+
+      - name: Download and compare original PCF XML
+        run: python scripts/audit_third_party_pcf.py --date "${{ inputs.trade_date }}"
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-pcf-cross-check-${{ inputs.trade_date }}
+          path: third-party-pcf-audit/
+          if-no-files-found: warn
+          retention-days: 30
