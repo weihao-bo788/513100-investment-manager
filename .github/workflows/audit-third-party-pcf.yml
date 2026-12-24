@@ -3,10 +3,10 @@ name: Third-party PCF cross-check (read-only)
 on:
   workflow_dispatch:
     inputs:
-      trade_date:
-        description: "Trading date with a public archive release (YYYYMMDD)"
+      trade_dates:
+        description: "Comma-separated trading dates with public archive releases (YYYYMMDD)"
         required: true
-        default: "20261224"
+        default: "20260303,20260715,20261224"
 
 permissions:
   contents: read
@@ -14,7 +14,7 @@ permissions:
 jobs:
   cross-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,14 +27,31 @@ jobs:
       - name: Install dependency
         run: python -m pip install --disable-pip-version-check requests
 
-      - name: Download and compare original PCF XML
-        run: python scripts/audit_third_party_pcf.py --date "${{ inputs.trade_date }}"
+      - name: Download and compare multiple original PCF XML samples
+        env:
+          TRADE_DATES: ${{ inputs.trade_dates }}
+        shell: bash
+        run: |
+          IFS=',' read -ra DATES <<< "$TRADE_DATES"
+          if [ "${#DATES[@]}" -eq 0 ]; then
+            echo "No dates supplied"
+            exit 1
+          fi
+          for date in "${DATES[@]}"; do
+            date="$(echo "$date" | xargs)"
+            if [[ ! "$date" =~ ^20[0-9]{6}$ ]]; then
+              echo "Invalid date: $date (expected YYYYMMDD)"
+              exit 1
+            fi
+            echo "===== Auditing $date ====="
+            PCF_AUDIT_OUT="third-party-pcf-audit/$date" python scripts/audit_third_party_pcf.py --date "$date"
+          done
 
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: third-party-pcf-cross-check-${{ inputs.trade_date }}
+          name: third-party-pcf-multi-date-cross-check
           path: third-party-pcf-audit/
           if-no-files-found: warn
           retention-days: 30
