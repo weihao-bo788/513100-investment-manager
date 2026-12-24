@@ -64,7 +64,22 @@ for d in dates:
             if not matches: matches=[n for n in names if n.upper().endswith("513100.SH.XML")]
             row["zip_entry_count"]=len(names)
             row["matching_entries"]=matches
-            if len(matches)!=1: raise RuntimeError(f"Expected exactly one 513100 XML; found {len(matches)}")
+            if len(matches)!=1:
+                # Preserve diagnostic evidence for missing/ambiguous target members.
+                row["candidate_5131_entries"]=[n for n in names if "5131" in n.upper()][:100]
+                if len(matches)==0:
+                    # Independently test the fund mirror even when the third-party ZIP lacks the XML.
+                    try:
+                        dg=S.get(GTFUND.format(date=d),timeout=60)
+                        row["gtfund_diagnostic_http_status"]=dg.status_code
+                        if dg.status_code==200:
+                            diagnostic_xml=dg.content
+                            row["gtfund_diagnostic_bytes"]=len(diagnostic_xml)
+                            row["gtfund_diagnostic_sha256"]=sha(diagnostic_xml)
+                            row["gtfund_diagnostic_fields"]=parse(diagnostic_xml)
+                    except Exception as de:
+                        row["gtfund_diagnostic_error"]=f"{type(de).__name__}: {de}"[:500]
+                raise RuntimeError(f"Expected exactly one 513100 XML; found {len(matches)}")
             xml=z.read(matches[0])
         fields=parse(xml)
         row["pcf_xml"]={"entry":matches[0],"bytes":len(xml),"sha256":sha(xml),"fields":fields}
