@@ -170,7 +170,7 @@ jobs:
               "anomalies_first_200":anomalies[:200],
               "caveat":"Weekday HTTP 404 is not automatically a missing trading-day PCF; it may be a market holiday or unavailable file. Reconcile against an authoritative exchange calendar before calculating coverage."
           }
-          (out/"pcf-daily-index.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False)+"\\n" for x in daily_index),encoding="utf-8")
+          (out/"pcf-daily-index.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False)+"\n" for x in daily_index),encoding="utf-8")
           (out/"audit-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
           print(json.dumps({"eid":report["eid"],"pcf_scan":report["pcf_scan"]},ensure_ascii=False,indent=2))
           PY
