@@ -169,7 +169,7 @@ jobs:
           try:
               js_path=out/"eastmoney-pingzhongdata_js-raw.bin"
               js_text=js_path.read_text(encoding="utf-8-sig")
-              jm=re.search(r"var\\s+Data_netWorthTrend\\s*=\\s*(\\[.*?\\]);",js_text,re.S)
+              jm=re.search(r"var\s+Data_netWorthTrend\s*=\s*(\[.*?\]);",js_text,re.S)
               if jm:
                   series=json.loads(jm.group(1))
                   def js_date(ms):
