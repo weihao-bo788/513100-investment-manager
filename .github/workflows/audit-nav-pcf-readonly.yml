@@ -9,24 +9,24 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Install dependency
         run: python -m pip install --disable-pip-version-check requests
 
-      - name: Probe raw EID NAV and Guotai PCF endpoints
+      - name: Audit EID and scan weekday PCF availability
         run: |
           python - <<'PY'
-          import json, hashlib, time, re
+          import json, hashlib, time, re, calendar
           from pathlib import Path
-          from datetime import datetime, timezone
+          from datetime import datetime, timezone, date, timedelta
           import requests
 
           out = Path("audit-output")
           out.mkdir(exist_ok=True)
           s = requests.Session()
           s.headers.update({
-              "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0",
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0",
               "Accept": "application/json, text/javascript, */*; q=0.01",
               "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
               "Referer": "http://eid.csrc.gov.cn/fund/disclose/index.html",
@@ -34,101 +34,126 @@ jobs:
           })
           report = {
               "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-              "fund_code": "513100",
-              "read_only": True,
-              "eid": {},
-              "guotai_pcf": {"samples": []}
+              "fund_code": "513100", "read_only": True,
+              "eid": {}, "pcf_scan": {}
           }
 
-          # Preserve the complete response body; do not confuse crawler time with publication time.
+          # EID session bootstrap, then the same GET pattern used by the public crawler.
           eid_url = "http://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
-          ao_data = [
-              {"name":"sEcho","value":"1"},
-              {"name":"iColumns","value":"5"},
-              {"name":"sColumns","value":""},
-              {"name":"iDisplayStart","value":"0"},
-              {"name":"iDisplayLength","value":"100"},
-              {"name":"mDataProp_0","value":"fund1"},
-              {"name":"mDataProp_1","value":"fund1"},
-              {"name":"mDataProp_2","value":"fund1"},
-              {"name":"mDataProp_3","value":"fund1"},
-              {"name":"mDataProp_4","value":"valuationDate"},
-              {"name":"fundType","value":""},
-              {"name":"fundCompanyShortName","value":""},
-              {"name":"fundCode","value":"513100"},
-              {"name":"fundName","value":""},
-              {"name":"startDate","value":"2013-05-01"},
-              {"name":"endDate","value":datetime.now(timezone.utc).date().isoformat()}
-          ]
           try:
-              r = s.get(eid_url, params={"aoData":json.dumps(ao_data, ensure_ascii=False)}, timeout=60)
+              home = s.get("http://eid.csrc.gov.cn/fund/disclose/index.html", timeout=45)
+              home_status = home.status_code
+              ao_data = [
+                  {"name":"sEcho","value":"1"},{"name":"iColumns","value":"5"},
+                  {"name":"sColumns","value":""},{"name":"iDisplayStart","value":"0"},
+                  {"name":"iDisplayLength","value":"300"},{"name":"mDataProp_0","value":"fund1"},
+                  {"name":"mDataProp_1","value":"fund1"},{"name":"mDataProp_2","value":"fund1"},
+                  {"name":"mDataProp_3","value":"fund1"},{"name":"mDataProp_4","value":"valuationDate"},
+                  {"name":"fundType","value":""},{"name":"fundCompanyShortName","value":""},
+                  {"name":"fundCode","value":"513100"},{"name":"fundName","value":""},
+                  {"name":"startDate","value":"2013-05-01"},
+                  {"name":"endDate","value":datetime.now(timezone.utc).date().isoformat()}
+              ]
+              r = s.get(eid_url, params={"aoData":json.dumps(ao_data,ensure_ascii=False)}, timeout=60)
               raw = r.content
-              (out / "eid-response-raw.bin").write_bytes(raw)
-              info = {
-                  "http_status": r.status_code,
-                  "content_type": r.headers.get("Content-Type"),
-                  "response_bytes": len(raw),
-                  "sha256": hashlib.sha256(raw).hexdigest(),
-                  "final_url": r.url
+              (out/"eid-response-raw.bin").write_bytes(raw)
+              eid = {
+                  "homepage_status":home_status, "api_status":r.status_code,
+                  "api_content_type":r.headers.get("Content-Type"),
+                  "response_bytes":len(raw), "sha256":hashlib.sha256(raw).hexdigest(),
+                  "cookie_names":sorted(s.cookies.keys()), "final_url":r.url
               }
-              r.raise_for_status()
               try:
-                  body = r.json()
-                  info["top_level_keys"] = sorted(body.keys()) if isinstance(body, dict) else None
-                  records = body.get("aaData", []) if isinstance(body, dict) else []
-                  info["record_count_in_response"] = len(records)
-                  info["sample_records"] = records[:3]
-                  paths = set()
-                  def walk(x, prefix=""):
-                      if isinstance(x, dict):
+                  r.raise_for_status()
+                  body=r.json()
+                  recs=body.get("aaData",[]) if isinstance(body,dict) else []
+                  eid["top_level_keys"]=sorted(body.keys()) if isinstance(body,dict) else []
+                  eid["record_count_first_page"]=len(recs)
+                  eid["sample_records"]=recs[:3]
+                  paths=set()
+                  def walk(x,p=""):
+                      if isinstance(x,dict):
                           for k,v in x.items():
-                              p = f"{prefix}.{k}" if prefix else str(k)
-                              paths.add(p); walk(v,p)
+                              q=f"{p}.{k}" if p else str(k); paths.add(q); walk(v,q)
                       elif isinstance(x,list):
-                          for v in x[:3]: walk(v,prefix+"[]")
-                  walk(records)
-                  info["nested_field_paths"] = sorted(paths)
-                  (out / "eid-response-parsed.json").write_text(json.dumps(body,ensure_ascii=False,indent=2),encoding="utf-8")
+                          for v in x[:3]: walk(v,p+"[]")
+                  walk(recs); eid["nested_field_paths"]=sorted(paths)
+                  (out/"eid-response-parsed.json").write_text(json.dumps(body,ensure_ascii=False,indent=2),encoding="utf-8")
               except Exception as e:
-                  info["json_parse_error"] = repr(e)
-                  info["text_preview"] = raw[:1500].decode("utf-8",errors="replace")
-              report["eid"] = info
+                  eid["parse_or_http_error"]=repr(e)
+                  eid["body_preview"]=raw[:2200].decode("utf-8",errors="replace")
+              report["eid"]=eid
           except Exception as e:
-              report["eid"] = {"error":repr(e)}
+              report["eid"]={"error":repr(e)}
 
-          # Representative dates across legacy and XML eras; request only, no repository data changes.
-          base = "https://m.gtfund.com/cochin/etf/download/513100/"
-          for day in ["20191202","20210615","20230815","20251117","20251201","20260710","20261223"]:
-              item = {"requested_trade_date":day,"url":base+day}
-              try:
-                  p = s.get(base+day, timeout=45, allow_redirects=True)
-                  item.update({
-                      "http_status":p.status_code,
-                      "final_url":p.url,
-                      "content_type":p.headers.get("Content-Type"),
-                      "bytes":len(p.content),
-                      "sha256":hashlib.sha256(p.content).hexdigest()
-                  })
-                  if p.status_code == 200 and p.content:
-                      is_xml = b"<SSEPortfolioCompositionFile" in p.content
-                      suffix = ".xml" if is_xml else ".bin"
-                      (out / f"pcf-513100-{day}{suffix}").write_bytes(p.content)
-                      item["format"] = "XML" if is_xml else "legacy_or_other"
-                      if is_xml:
-                          t = p.content.decode("utf-8",errors="replace")
-                          for tag in ["FundInstrumentID","TradingDay","PreTradingDay","NAV","NAVperCU","RecordNumber"]:
-                              m = re.search(fr"<{tag}>(.*?)</{tag}>",t,re.S)
-                              if m: item[tag] = m.group(1).strip()
+          # Check each weekday from 2019-12-01 to the run date. 404 is treated as
+          # unavailable/non-trading until reconciled with an authoritative calendar.
+          start=date(2019,12,1); end=datetime.now(timezone.utc).date()
+          base="https://m.gtfund.com/cochin/etf/download/513100/"
+          counts={"200":0,"404":0,"other_http":0,"errors":0}
+          samples=[]; anomalies=[]; yearly_first={}
+          checked=0; mismatches=0
+          day=start
+          while day<=end:
+              if day.weekday()<5:
+                  ds=day.strftime("%Y%m%d")
+                  item={"date":ds}
+                  try:
+                      p=s.get(base+ds,timeout=25,allow_redirects=True)
+                      checked+=1
+                      item["status"]=p.status_code
+                      if p.status_code==200 and p.content:
+                          counts["200"]+=1
+                          raw=p.content
+                          txt=raw.decode("utf-8",errors="replace")
+                          if b"<SSEPortfolioCompositionFile" in raw:
+                              item["format"]="XML"
+                              for tag in ["FundInstrumentID","TradingDay","PreTradingDay","NAV","NAVperCU","RecordNumber"]:
+                                  m=re.search(fr"<{tag}>(.*?)</{tag}>",txt,re.S)
+                                  if m:item[tag]=m.group(1).strip()
+                          else:
+                              item["format"]="legacy_text"
+                              for key in ["Fundid1","TradingDay","PreTradingDay","NAV","NAVperCU","Recordnum","Publish","CreationRedemption","CashComponent","EstimateCashComponent"]:
+                                  m=re.search(fr"(?m)^{key}=(.*)$",txt)
+                                  if m:item[key]=m.group(1).strip()
+                          item["bytes"]=len(raw); item["sha256"]=hashlib.sha256(raw).hexdigest()
+                          td=item.get("TradingDay")
+                          if td and td.replace("-","")!=ds:
+                              mismatches+=1; anomalies.append({"date":ds,"issue":"TradingDay mismatch","value":td})
+                          yr=ds[:4]
+                          if yr not in yearly_first:
+                              yearly_first[yr]=item.copy()
+                              (out/f"pcf-sample-{yr}.bin").write_bytes(raw)
+                          if item.get("format")=="XML" and not item.get("FundInstrumentID"):
+                              anomalies.append({"date":ds,"issue":"XML missing FundInstrumentID"})
+                          if item.get("format")=="legacy_text" and not item.get("Fundid1"):
+                              anomalies.append({"date":ds,"issue":"legacy missing Fundid1"})
+                      elif p.status_code==404:
+                          counts["404"]+=1
                       else:
-                          item["preview"] = p.content[:500].decode("gbk",errors="replace")
-              except Exception as e:
-                  item["error"] = repr(e)
-              report["guotai_pcf"]["samples"].append(item)
-              time.sleep(1)
+                          counts["other_http"]+=1
+                          item["body_preview"]=p.text[:300]
+                          anomalies.append(item)
+                  except Exception as e:
+                      counts["errors"]+=1
+                      item["error"]=repr(e); anomalies.append(item)
+                  if item.get("status")==200 and (len(samples)<12 or ds.endswith("01")):
+                      samples.append(item)
+                  if checked%100==0:
+                      print(f"PCF checked={checked} date={ds} counts={counts}",flush=True)
+                  time.sleep(0.12)
+              day+=timedelta(days=1)
 
-          report["guotai_pcf"]["any_http_200"] = any(x.get("http_status")==200 for x in report["guotai_pcf"]["samples"])
-          (out / "audit-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
-          print(json.dumps(report,ensure_ascii=False,indent=2))
+          report["pcf_scan"]={
+              "start_date":start.isoformat(),"end_date":end.isoformat(),
+              "weekdays_checked":checked,"counts":counts,
+              "yearly_first_successful_sample":yearly_first,
+              "sample_successes":samples,"trading_day_mismatches":mismatches,
+              "anomalies_first_200":anomalies[:200],
+              "caveat":"Weekday HTTP 404 is not automatically a missing trading-day PCF; it may be a market holiday or unavailable file. Reconcile against an authoritative exchange calendar before calculating coverage."
+          }
+          (out/"audit-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps({"eid":report["eid"],"pcf_scan":report["pcf_scan"]},ensure_ascii=False,indent=2))
           PY
 
       - name: Upload raw audit evidence
