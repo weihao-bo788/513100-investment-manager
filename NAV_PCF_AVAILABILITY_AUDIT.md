@@ -1441,3 +1441,45 @@ Tushare还公开列出`etf_sh_cons`（ETF每日持仓组合/沪市PCF成分明�
 - Tushare `etf_sh_cons`可补充2007年以来历史成分明细，`etf_bs_sh_detail`可补充PCF头部字段；均不提供首次公开时分秒，且当前未获授权/未实测，不纳入已验证数据。
 - 2025年上交所规则明确PCF生成、确认、传送、即时回传和发布的责任链，为向上交所及国泰基金申请少量样本日时间记录提供了精确字段清单；不适用于倒推早期历史。
 - 本轮没有新增逐日盘前首次可用时间证据；NAV首次公开时间问题同样未解决。正式回测继续暂缓。
+
+
+## 47. 上交所新版基金档案页前端脚本只读审计流程已建立（2026-12-25）
+
+### 47.1 页面结构与脚本引用已由上交所官方页面直接确认
+
+上交所新版ETF基金档案页：https://etf.sse.com.cn/fundlist/funddetail/index.shtml
+本轮页面读取显示“申购赎回清单下载”模块只有“最新公告日期”等最新PCF展示字段；成交统计和基金规模模块有日期输入控件，但PCF模块没有可见历史日期输入控件。页面HTML末尾直接列出脚本：
+- `/xhtml/js/indexList.js`
+- `/xhtml/js/lib/highstock.js`
+- `/xhtml/js/funddetail_new.js?v=V3.1.2_20260712`
+- `/xhtml/js/lib/datepicker/WdatePicker.js`
+
+页面结构和脚本引用来源：https://etf.sse.com.cn/fundlist/funddetail/index.shtml
+
+### 47.2 已在本仓库新增只读抓取脚本和GitHub Actions工作流
+
+新增脚本：`scripts/audit_sse_etf_page.py`
+新增工作流：`.github/workflows/audit-sse-etf-page.yml`
+
+脚本行为：
+1. GET上交所公开新版基金档案页并保存原始HTML、响应头白名单、字节数及SHA-256。
+2. 解析HTML中所有script src，仅下载同源脚本，最多40个、单文件不超过5MB。
+3. 保存每个脚本原文、URL、HTTP状态、响应头、字节数和SHA-256。
+4. 对下载脚本静态检索`downloadETF2Bulletin`、`etfDownload`、`query.sse.com.cn`、`fundCode`、`FUNDID`、PCF/历史公告等关键词，并记录命中行。
+5. 只发起公开GET请求；不登录、不POST、不猜测历史参数、不执行状态变更。
+6. 输出`audit-report.json`和原始脚本Artifact，供人工检查。
+
+工作流为手动`workflow_dispatch`，只读权限，Artifact保留30天。静态字符串命中仅说明代码中出现相关字符串，不足以证明浏览器运行时实际发起该请求；如脚本内部再动态加载其他脚本或由运行时拼接请求，仍需浏览器Network记录进一步验证。
+
+### 47.3 代码版本和验证状态
+
+- 脚本首次提交：`b7c51f1bcdfa9aeea966e639111ab5b6531e82b5`
+- 工作流提交：`f4c35c8e92c00861ec6f355bb990e31bd2134fb0`
+- 关键词正则修正提交：`2d8902a1469020beb5ff25db208cfe9ea592137b`
+- 脚本blob SHA（修正后）：`dcfce32224f6767bd32238e4037b68a70bfe3273`
+
+本节记录的是审计流程已提交，并非脚本已成功执行。当前GitHub工具连接未提供workflow_dispatch触发动作，因此需要仓库所有者在Actions页面手动运行一次。执行结果必须继续核对实际运行commit、job日志、Artifact ZIP摘要及内部JSON，不能只看Workflow绿勾。
+
+### 47.4 当前结论
+
+这条流程将直接检查上交所新版基金档案页引用的`funddetail_new.js`及其同源脚本，较此前仅从页面文字或第三方代码推断更进一步。但在用户手动运行并取得Artifact前，尚无动态脚本内容的新发现；NAV/PCF历史首次盘前可用时间仍未被证明，正式回测继续暂缓。
