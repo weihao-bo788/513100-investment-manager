@@ -1,0 +1,31 @@
+name: Third-party PCF ZIP entry coverage audit (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check requests remotezip
+      - name: Inspect all daily ZIP central directories using HTTP Range requests
+        run: python scripts/audit_pcf_zip_entries.py
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-pcf-zip-entry-coverage
+          path: pcf-zip-entry-audit/
+          if-no-files-found: warn
+          retention-days: 30
