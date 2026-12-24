@@ -1260,3 +1260,23 @@ Release资产存在只代表第三方归档项目提供了对应ZIP，不能证�
 **状态：** 第六批日期及资产存在性已预核验；尚未完成ZIP下载、digest实测及GT镜像逐字节核验。正式回测继续暂缓。
 
 手动运行入口：`https://github.com/weihao-bo788/513100-investment-manager/actions/workflows/audit-pcf-zip-batch.yml`。
+
+
+## 42. 第六批运行输入复核：本次实际仍只运行了2026-08-25（2026-12-25）
+
+### Run与Artifact
+- Workflow Run：`51648343364`，`completed / success`，Head SHA `f50187b8e6ac7c052e262364c11748612deb0597`。
+- Artifact ID：`17794081113`；Artifact ZIP SHA-256：`4432ca2f619487b121b4afeb4df821aa7ac33ccbb94d546c1f86ddea19a98b35`，与GitHub Artifact digest一致。
+- 已下载并检查Artifact内部JSON及sidecar；JSON SHA-256为`bb369e5e062a863d9c3d56290f7aeb0fbdf05956dee4e1f2ee92a474e7d7c3dd`，sidecar值匹配。
+- 内部汇总为`date_count=1`、`pass_count=1`、`review_count=0`、`error_count=0`。唯一记录仍为`20260825`，PCF XML与GT镜像逐字节一致。
+
+### 关键发现：工作流表单提交了旧输入值
+从该Run的Job日志直接核对环境变量`TRADE_DATES`，实际值为`20260825`。因此虽然Workflow已更新默认日期，用户本次触发的运行仍使用了旧表单值（可能是页面表单未刷新或默认值未覆盖）；本次不能视为第六批15日完成。
+
+### 当前GitHub main分支配置复核
+- Workflow文件blob SHA：`8dcee61aa96b66d2a35b0269c86c19723928d7e5`。
+- 当前默认输入已核实为：`20260810,20260807,20260806,20260805,20260804,20260803,20260731,20260730,20260729,20260728,20260727,20260724,20260723,20260722,20260721`。
+- 脚本blob SHA：`06fb55a3a3d82dd708e131d40c8fdb711fcd1ac8`，匹配规则已兼容`513100.xml`和`513100.SH.xml`。
+
+### 结论与下一步
+本次只再次确认2026-08-25单日通过，未对上述15个日期产生任何新的完整下载核验结果。需要重新打开Workflow页面并在输入框中明确粘贴15日日期字符串后运行；运行后必须以Job日志中的`TRADE_DATES`和Artifact的`date_count=15`为验收条件，不能只凭绿色成功状态。
