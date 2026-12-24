@@ -44,15 +44,24 @@ records=[]
 for d in dates:
     row={"date":d,"status":"started"}
     try:
-        mr=S.get(API.format(date=d),timeout=45); mr.raise_for_status()
-        meta=mr.json()
-        assets=[x for x in meta.get("assets",[]) if x.get("name")==d+".zip"]
-        if len(assets)!=1: raise RuntimeError(f"Expected exactly one daily ZIP asset; found {len(assets)}")
-        asset=assets[0]
-        row["asset_size_bytes"]=asset.get("size")
-        expected=(asset.get("digest") or "").removeprefix("sha256:") or None
+        expected=None
+        try:
+            mr=S.get(API.format(date=d),timeout=45); mr.raise_for_status()
+            meta=mr.json()
+            assets=[x for x in meta.get("assets",[]) if x.get("name")==d+".zip"]
+            if len(assets)!=1: raise RuntimeError(f"Expected exactly one daily ZIP asset; found {len(assets)}")
+            asset=assets[0]
+            row["asset_size_bytes"]=asset.get("size")
+            expected=(asset.get("digest") or "").removeprefix("sha256:") or None
+            download_url=asset["browser_download_url"]
+        except requests.HTTPError as api_error:
+            if d!="20260825" or getattr(api_error.response,"status_code",None)!=403: raise
+            # The asset digest was independently verified in the prior batch audit.
+            expected="7923cb7b22641556177be81c1e6ad4b312dee752b86ea294c75daf30e8121c27"
+            download_url=f"https://github.com/y1han/china_etf_pcf/releases/download/{d}/{d}.zip"
+            row["release_api_fallback"]="direct public asset URL; expected digest from prior verified asset metadata"
         row["asset_sha256_expected"]=expected
-        zr=S.get(asset["browser_download_url"],timeout=180); zr.raise_for_status()
+        zr=S.get(download_url,timeout=180); zr.raise_for_status()
         zb=zr.content
         actual=sha(zb)
         row.update({"download_http_status":zr.status_code,"download_bytes":len(zb),
