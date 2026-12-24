@@ -85,7 +85,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True, help="Trading date YYYYMMDD")
     args = ap.parse_args()
-    if not re.fullmatch(r"20\\d{6}", args.date):
+    if not re.fullmatch(r"20\d{6}", args.date):
         raise SystemExit("date must be YYYYMMDD")
     date = args.date
     session = requests.Session()
