@@ -433,3 +433,66 @@ https://github.com/FTShare-Lab/FTShare-skill/blob/main/ftshare-market-data/sub-s
 5. 向服务方书面确认数据源、历史回溯范围、更新时间/生成时间语义和可用于历史回测的授权范围。
 
 本节更新第16节的接口状态：旧脚本所列`/data/api/v1`路径应标注为历史旧版候选，不是当前可依赖接口；新版列表API有官方Skill登记，但当前尚未取得实际响应；XML下载与时间戳能力仍未证实。此项不改变正式回测门槛，不能据此启动正式回测。
+
+## 19. 发现独立的沪深ETF逐日原始PCF XML归档，并建立513100自动交叉核验流程（2026-12-25）
+
+### 19.1 独立归档项目与数据来源
+发现公开GitHub项目：
+https://github.com/y1han/china_etf_pcf
+
+项目README说明其按交易日归档沪深ETF PCF：每日Release提供`YYYYMMDD.zip`，其中压缩保存原始XML文件，并另行提供未经处理及清洗后的Parquet数据。
+
+本次直接读取该项目`fetcher.py`源码，核实：
+- 上交所PCF下载地址由源码构造为`https://query.sse.com.cn/etfDownload/downloadETF2Bulletin.do?fundCode={symbol}`；
+- 下载时以基金代码请求上交所端点，原始响应保存为`SH/{symbol}.xml`；
+- 代码每只ETF请求间至少间隔0.5秒；
+- 每日归档压缩后发布到GitHub Release。
+
+源码：
+https://github.com/y1han/china_etf_pcf/blob/main/fetcher.py
+项目说明：
+https://github.com/y1han/china_etf_pcf
+
+这条路线的价值在于，归档项目的上交所PCF文件是通过源码中明确写出的上交所下载端点获取，可作为现有国泰/GT基金镜像PCF数据的独立副本交叉核验；但第三方项目仍非上交所官方历史档案，仍需验证文件内容和每日覆盖。
+
+### 19.2 Release历史覆盖范围审计
+通过GitHub Releases分页读取该项目全部公开Release记录：
+- Release总数：231；
+- 日期标签范围：2026-01-12至2026-12-24；
+- 231条Release均包含与标签日期对应的`YYYYMMDD.zip`压缩包；
+- 本次抽查最新Release 20261224，压缩包大小约5.03 MB，资产元数据提供SHA-256摘要；
+- 目前查到的最早Release为2026-01-12，未发现2013年至2025年的历史Release。
+
+因此，该档案目前可作为2026年部分交易日的独立PCF来源，不能补齐513100自2013年以来的全历史数据。231条Release是已发布归档记录数，不等于全部交易日覆盖率；还需逐日对照交易所交易日历统计缺口。
+
+### 19.3 GitHub Release时间戳不能作为PCF盘前可用时间
+对231条Release的`published_at`逐条统计：
+- 231/231条均晚于北京时间09:30（UTC 01:30）；
+- 0/231条在北京时间08:30之前发布；
+- Release发布时间中位数约为北京时间13:51。
+
+这与源码所示流程一致：项目先在当日运行程序，从上交所下载各只ETF PCF，再将压缩包和Parquet上传到GitHub Release。因此GitHub Release的`published_at`只能说明第三方归档何时完成/发布，明显晚于开盘，不能反推上交所原始PCF的上传、生成、证通云盘分发或市场首次可用时间。
+
+### 19.4 已在本项目新增只读自动交叉核验工作流
+本项目新增：
+- 脚本：`scripts/audit_third_party_pcf.py`
+- 工作流：`.github/workflows/audit-third-party-pcf.yml`
+
+工作流手动触发，默认日期为2026-12-24。执行时将：
+1. 读取第三方GitHub Release元数据并取得对应日期ZIP；
+2. 校验下载ZIP的SHA-256是否与GitHub Release资产摘要一致；
+3. 从ZIP中定位`SH/513100.SH.xml`并解析基金代码、TradingDay、PreTradingDay、NAV、NAVperCU、RecordNumber等字段；
+4. 同时读取本项目此前审计使用的`https://m.gtfund.com/cochin/etf/download/513100/{date}`镜像文件；
+5. 对两份文件的核心字段进行比对，保存原始文件、哈希、HTTP元数据和JSON报告为Actions Artifact。
+
+该工作流只读，不修改任何投资数据或外部账户。它目前已经提交，但尚未运行；必须由仓库所有者在GitHub Actions页面手动运行一次，才能取得真实下载与逐字段对照结果。工作流链接：
+https://github.com/weihao-bo788/513100-investment-manager/actions/workflows/audit-third-party-pcf.yml
+
+### 19.5 当前结论与下一步
+- 新增了一条公开、可追溯到上交所PCF下载端点的第三方每日原始XML归档路线；
+- 可见Release覆盖2026-01-12至2026-12-24，未覆盖2013-2025；
+- GitHub Release时间戳全部晚于开盘，不具备盘前可用时间证明力；
+- 尚未下载并实际解析513100 XML，也尚未完成与现有GT基金镜像PCF的字段核对；
+- 下一步应先运行新增只读工作流，检查最新样本是否存在、SHA-256是否通过、核心PCF字段是否一致；若通过，再扩展为多日期抽样及全年交易日覆盖统计。
+
+本节不改变正式回测门槛：该第三方归档只能先作为文件内容的独立交叉验证源，不得把GitHub Release发布时间用作PCF盘前发布时间；历史逐日真实可用时间审计仍未通过。
