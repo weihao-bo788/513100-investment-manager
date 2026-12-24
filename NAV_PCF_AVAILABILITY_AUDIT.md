@@ -1201,3 +1201,11 @@ GitHub Release资产端点不支持当前Range读取方法，故新增完整下�
 手动运行入口：`https://github.com/weihao-bo788/513100-investment-manager/actions/workflows/audit-pcf-zip-batch.yml`。
 
 **下一步：** 运行一次该单日专项诊断。取得ZIP成员路径及GT镜像独立结果后，再决定将2026-08-25标为第三方归档缺档、格式异常或其他待核实状态。不得用缺失数据推断交易所未发布PCF。
+
+### 第一次专项运行结果与API限流处理
+- 专项Run：`51647199810`，completed/success；Artifact `17793451700`，729 bytes。
+- Artifact SHA-256：`bfb88cda1c9537a6f765ee22c142f60ebf5f0e8694a7984a0d13d2d201100d98`，与GitHub Artifact digest一致。
+- 内部JSON显示`date_count=1`、`pass_count=0`、`error_count=1`；错误发生在GitHub Releases API元数据请求阶段：HTTP 403 rate limit exceeded。尚未下载ZIP，故没有产生ZIP成员诊断，也没有执行GT镜像检查。该运行不能用于判断2026-08-25是否缺档。
+- 已补充仅针对2026-08-25的API限流回退：使用此前已核实的公开Release ZIP直链，并以先前从Release资产元数据取得且核对过的SHA-256 `7923cb7b22641556177be81c1e6ad4b312dee752b86ea294c75daf30e8121c27` 校验；随后执行ZIP成员路径诊断和GT镜像独立请求。
+- 更新脚本提交：`70c3adb265d894382f521c42efe0a0a8042d45b0`；脚本blob SHA `ca8d9924710f80e4c9e6b350fa0a65688651805e`。
+- 回退逻辑尚未运行，最终诊断仍待取证。
