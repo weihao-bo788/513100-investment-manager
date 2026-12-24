@@ -382,3 +382,54 @@ https://www.sse.com.cn/services/tradingtech/development/c/10806436/files/cd45f49
 - 每次收到ETF定义文件XML版后15秒内生成公告文件。
 
 因此第14-15节所述标志文件线索在2.5版仍成立；后续引用应优先使用2.5版，不再把2.4版称为最新版。该技术规范仍只说明文件生成与分发机制，不提供2013年以来的逐日历史.flg档案，也不等于实际市场参与者首次接收时间。
+
+## 18. 复核第三方FTShare接口：旧PCF下载路径已过时，新版列表接口存在套餐与下载能力缺口（2026-12-25）
+
+本轮改用FTShare官方维护的FTShare-Lab/FTShare-skill仓库核对，不再仅依赖早期第三方封装xianyu22/FTdata。
+
+### 18.1 旧脚本使用的API路径已过时
+早期xianyu22/FTdata源码使用：
+- 列表：`/data/api/v1/market/data/etf-pcf/etf-pcfs`
+- XML下载：`/data/api/v1/market/data/etf-pcf/etf-pcfs/{filename}`
+
+但FTShare官方文档更新记录说明，2026-06-28起API base_url从`https://market.ft.tech/data`迁移为`https://market.ft.tech/gateway`，旧接口于2026-07-01前全部下架。官方新SDK/Skill统一以`https://market.ft.tech/gateway`为基础地址，并要求请求携带`FTSHARE_API_KEY`及`Content-Type: application/json`。因此旧脚本的URL不能视为当前有效接口。
+
+官方迁移/接入说明：
+https://github.com/FTShare-Lab/FTShare-skill/blob/main/ftshare-market-data/README.md
+https://github.com/FTShare-Lab/FTShare-python-sdk/blob/main/README.md
+
+### 18.2 当前官方Skill确认存在新版PCF列表接口，但仅定义文件列表
+FTShare官方Skill仓库当前登记：
+- 子技能：`etf-pcfs`
+- 路径：`GET /api/v2/market/data/etf-pcf/etf-pcfs`
+- 参数：必填date（YYYYMMDD），可选page、page_size，page_size最大100；
+- 返回字段：total、page、page_size、items；每项包含etf_code、date、filename；
+- 描述为指定交易日ETF PCF文件列表，数据来自外部PCF服务。
+
+官方Skill源码：
+https://github.com/FTShare-Lab/FTShare-skill/blob/main/ftshare-market-data/sub-skills/etf-pcfs/SKILL.md
+官方接口索引：
+https://github.com/FTShare-Lab/FTShare-skill/blob/main/ftshare-market-data/sub-skills/manifest.tsv
+
+### 18.3 新版XML下载端点尚未在当前官方接口清单中证实
+当前官方Skill的`manifest.tsv`登记了`etf-pcfs`列表接口、`etf-pcf-infos`汇总接口及成分明细接口；本次检索没有在该官方接口清单中找到旧脚本所用的`etf-pcf-download`文件下载端点。故不能把旧路径`/data/api/v1/.../{filename}`改写为`/gateway/api/v2/.../{filename}`后就假定下载功能仍存在。新版列表响应中的filename只是文件名字段，不代表当前公开API必然提供可匿名或可认证的XML下载路由。
+
+### 18.4 套餐权限资料存在需进一步确认的口径差异
+- 官方Skill的`manifest.tsv`将`etf-pcfs`和`etf-pcf-infos`标记为“基础版”。
+- FTShare官网产品介绍则概括称免费版有170+接口，并把ETF/申赎清单列在产品覆盖介绍中；但官网同时说明每个接口具体开放档位及历史范围以接口文档为准。
+- 因此，对513100历史PCF列表接口的可用套餐，应以接口级文档/账户实际授权为准；不能仅凭官网总览断言免费版可调用，也不建议为了本审计购买套餐。
+
+官网产品及套餐说明：https://ftai.chat/
+官方Skill接口索引：https://github.com/FTShare-Lab/FTShare-skill/blob/main/ftshare-market-data/sub-skills/manifest.tsv
+
+### 18.5 本轮没有获得实际API响应，历史覆盖与时间戳均未验证
+当前可用执行工具中没有允许直接向`market.ft.tech`发起任意HTTP GET并读取响应体的通用网络请求能力；GitHub文件读取只能读取GitHub仓库，不能代替对该数据API的实测。本轮因此没有调用或声称调用成功新版PCF API，也没有获得513100的任何真实列表响应、XML文件或.flg。
+
+后续若获得合规的API调用环境和已授权Key，验证顺序应为：
+1. 先调用新版列表接口查询2026-12-24等近期交易日，筛选etf_code=513100，确认响应状态、文件名及是否有额外时间字段；
+2. 再从官方文档或服务方确认新版XML下载路由，不能自行猜测路径；
+3. 若能取得XML，与本项目已归档的3311份上交所PCF逐日对照，抽样2013、2020、2023、2025、2026并统计覆盖率、字段差异和缺失日期；
+4. 单独确认是否提供市场机构侧.flg、Creation Date/Time及历史保留跨度；
+5. 向服务方书面确认数据源、历史回溯范围、更新时间/生成时间语义和可用于历史回测的授权范围。
+
+本节更新第16节的接口状态：旧脚本所列`/data/api/v1`路径应标注为历史旧版候选，不是当前可依赖接口；新版列表API有官方Skill登记，但当前尚未取得实际响应；XML下载与时间戳能力仍未证实。此项不改变正式回测门槛，不能据此启动正式回测。
