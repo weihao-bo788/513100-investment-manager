@@ -6,7 +6,7 @@ on:
       trade_dates:
         description: "Comma-separated YYYYMMDD dates; batches of about 15-25 dates recommended"
         required: true
-        default: "20260825"
+        default: "20260810,20260807,20260806,20260805,20260804,20260803,20260731,20260730,20260729,20260728,20260727,20260724,20260723,20260722,20260721"
 
 permissions:
   contents: read
