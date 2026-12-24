@@ -145,7 +145,7 @@ def main():
 
     with zipfile.ZipFile(OUT / f"{date}.zip") as zf:
         names = zf.namelist()
-        matches = [n for n in names if n.replace("\\\\", "/").endswith("SH/513100.SH.xml")]
+        matches = [n for n in names if n.replace("\\", "/").endswith("SH/513100.SH.xml")]
         if not matches:
             matches = [n for n in names if n.upper().endswith("513100.SH.XML")]
         report["sources"]["github_release"]["zip_entry_count"] = len(names)
