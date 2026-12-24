@@ -129,11 +129,11 @@ jobs:
           # Full-history pagination and independent JS series comparison.
           # NAV values/dates are cross-checked only; this does not establish when
           # any historical NAV became publicly available.
-          full_history = {"page_size_requested":100,"pages_fetched":0,"records":[],"errors":[]}
+          full_history = {"page_size_requested":100,"max_pages_safety_cap":250,"pages_fetched":0,"records":[],"errors":[]}
           try:
               page=1
               total=None
-              while page<=100:
+              while page<=250:
                   q={"fundCode":"513100","pageIndex":str(page),"pageSize":"100",
                      "startDate":"2013-05-01","endDate":datetime.now(timezone.utc).date().isoformat(),
                      "_":str(int(time.time()*1000))}
