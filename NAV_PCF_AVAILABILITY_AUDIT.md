@@ -1137,3 +1137,7 @@ GitHub Release资产端点不支持当前Range读取方法，故新增完整下�
 下一次手动运行入口：`https://github.com/weihao-bo788/513100-investment-manager/actions/workflows/audit-pcf-zip-batch.yml`。
 
 **状态：** 第四批15/15通过；第五批15日已准备。历史逐日PCF盘前首次可用时间仍未逐日证实，正式回测继续暂缓。
+
+
+### 第五批工作流配置复核
+已将`.github/workflows/audit-pcf-zip-batch.yml`默认输入更新为上述15个日期，提交`83f7b2d7ca7ef3cb268cd38c930456509c71bffc`，文件blob SHA `4f365a65342cb16e167b6cde8979298a3a4adf83`。
