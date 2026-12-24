@@ -822,3 +822,36 @@ https://www.sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.sht
 本轮按月抽样的文件内容与镜像交叉核验通过。下一步应在下载成本可控的前提下，按季度/月份继续扩大日期覆盖，或针对231个Release做分批、限量的513100 XML存在性核验；优先利用单个ZIP内文件清单和资产摘要，避免无控制的全量下载。仍需独立寻找上交所历史.flg/Creation Time、证通云盘接收日志或其他可验证的历史实际时间记录。
 
 **正式回测状态：仍未达到启动条件。** 本轮只通过12个抽样日期的文件内容核验，没有解决逐日PCF首次可用时间，也没有解决NAV逐日首次公开时间。正式回测仍不得把第三方Release发布时间、当前镜像HTTP Date或制度规定时刻当作历史真实可用时间。
+
+
+## 27. 新增231份归档ZIP中央目录批量核验工具，并进一步确认.flg时间字段语义（2026-12-25）
+
+### 27.1 新增只读批量工具
+为避免直接下载全部约1.0 GiB的日度ZIP，新增基于HTTP Range请求读取ZIP中央目录的工具：
+- 脚本：`scripts/audit_pcf_zip_entries.py`
+- 脚本提交：`a3d78d7fe40677d3f47842d46cbd9ef3f1640e0f`
+- 脚本blob SHA：`894644ff98d70b20527db8c10f518151289cd9a4`
+- Workflow：`.github/workflows/audit-pcf-zip-entry-coverage.yml`
+- Workflow提交：`38bb9c912a74c0d6b4ed8f8d0e9880841bc8b560`
+- Workflow blob SHA：`fab7e6471efcfbb894ef522fd765e3df17ad23d5`
+- Workflow名称：Third-party PCF ZIP entry coverage audit (read-only)
+- Artifact：`third-party-pcf-zip-entry-coverage`
+
+脚本分页读取第三方Release资产清单，对每个日度ZIP使用`remotezip`尝试通过HTTP Range读取ZIP中央目录，不下载ZIP成员内容；检查归档内是否存在`SH/513100.SH.xml`或等价文件名，并输出逐日状态、ZIP条目数、条目名称清单摘要、资产大小及失败原因。此方法能低成本检查归档成员存在性，但不验证XML内容、资产完整性摘要，也不等价于完整下载解压校验；Range支持失败的日期会明确列入失败清单，不会误记为XML缺失。
+
+### 27.2 上交所.flg规范的补充核实
+上交所技术文档明确描述ETF文件标志文件`.flg`包含File Name、File Size、Creation Date、Creation Time、Record Number及Check Sum等字段。Creation Date/Time描述被标志文件的生成日期和时间，而不是基金公司定义文件上传时间或市场参与者首次下载/接收时间。相关官方文档：
+- 上交所技术文档：`https://www.sse.com.cn/services/tradingtech/historicaldata/c/10751641/files/a0a9475c4b0c40a0a8353051ad87e38c.pdf`
+- 上交所特定参与者接口规格（基金公司卷）：`https://www.sse.com.cn/services/tradingtech/development/c/10789330/files/9c9c90f3fa774571818de67f65ff55a7.pdf`
+- 上交所技术文档（含应急文件流程及标志文件格式）：`https://www.sse.com.cn/services/tradingtech/data/c/10795905/files/fa1c040d6c6644c9a268498c1f363177.pdf`
+
+文档同时区分主用通道与应急通道：主用通道上传定义文件时无需基金公司上传定义文件标志文件；应急通道可能涉及标志文件。不同接口/文件方向的标志文件生成和分发规则不能混为一谈。因此，不能假设每个历史交易日都必然存在同一类`.flg`文件，也不能仅凭当前规范断言历史档案完整保留。
+
+2025年上交所技术服务公告进一步确认，UT停发后市场参与人继续通过上交所行情网关和证通云盘获取行情和文件；这说明当前获取通道已发生演进，但不能反推早年各参与人的接收时间记录仍可公开检索。
+
+### 27.3 下一步与限制
+新批量工具尚未触发运行，需用户在GitHub Actions中手动运行。若HTTP Range对GitHub Release资产有效，可在低下载量下快速取得231个日期的513100 XML成员存在性概况；若不支持，先以少量日期日志定位，不直接切换到全量下载。
+
+后续时间证据应优先争取上交所/证通云盘原始`.flg`文件、市场机构历史接收日志或基金公司/交易所书面确认其历史保留范围。即使取得Creation Time，也只能先视为文件生成时刻；仍须论证它何时对市场参与者可下载/可用。
+
+**正式回测仍未达到启动条件。** 本节新增了更低成本的归档成员覆盖检查和更精确的时间字段语义，不产生任何逐日历史盘前可用时间证据。
