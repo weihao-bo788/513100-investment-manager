@@ -126,6 +126,73 @@ jobs:
                   eastmoney["probes"][name]=item
               except Exception as e:
                   eastmoney["probes"][name]={"error":repr(e)}
+          # Full-history pagination and independent JS series comparison.
+          # NAV values/dates are cross-checked only; this does not establish when
+          # any historical NAV became publicly available.
+          full_history = {"page_size_requested":100,"pages_fetched":0,"records":[],"errors":[]}
+          try:
+              page=1
+              total=None
+              while page<=100:
+                  q={"fundCode":"513100","pageIndex":str(page),"pageSize":"100",
+                     "startDate":"2013-05-01","endDate":datetime.now(timezone.utc).date().isoformat(),
+                     "_":str(int(time.time()*1000))}
+                  pr=s.get("https://api.fund.eastmoney.com/f10/lsjz",params=q,
+                           headers={"Referer":"https://fundf10.eastmoney.com/jjjz_513100.html"},timeout=45)
+                  pr.raise_for_status()
+                  pd=pr.json()
+                  batch=(pd.get("Data") or {}).get("LSJZList") or []
+                  if total is None: total=pd.get("TotalCount")
+                  full_history["pages_fetched"]+=1
+                  full_history["records"].extend(batch)
+                  (out/f"eastmoney-f10-page-{page:03d}.json").write_bytes(pr.content)
+                  actual_size=pd.get("PageSize") or len(batch)
+                  if not batch or len(full_history["records"])>=int(total or 0) or len(batch)<int(actual_size):
+                      break
+                  page+=1
+                  time.sleep(0.15)
+              recs=full_history["records"]
+              dates=[x.get("FSRQ") for x in recs if x.get("FSRQ")]
+              full_history.update({
+                  "reported_total_count":total,"records_fetched":len(recs),
+                  "unique_date_count":len(set(dates)),
+                  "duplicate_dates":sorted(d for d in set(dates) if dates.count(d)>1)[:50],
+                  "first_record":recs[0] if recs else None,
+                  "last_record":recs[-1] if recs else None
+              })
+              (out/"eastmoney-f10-full-history.json").write_text(
+                  json.dumps(recs,ensure_ascii=False,indent=2),encoding="utf-8")
+          except Exception as e:
+              full_history["errors"].append(repr(e))
+          # Parse the JS historical series (milliseconds are China-local midnight).
+          js_audit={"parsed":False,"count":0}
+          try:
+              js_path=out/"eastmoney-pingzhongdata_js-raw.bin"
+              js_text=js_path.read_text(encoding="utf-8-sig")
+              jm=re.search(r"var\\s+Data_netWorthTrend\\s*=\\s*(\\[.*?\\]);",js_text,re.S)
+              if jm:
+                  series=json.loads(jm.group(1))
+                  def js_date(ms):
+                      return (datetime.fromtimestamp(ms/1000,timezone.utc)+timedelta(hours=8)).date().isoformat()
+                  js_map={js_date(x["x"]):float(x["y"]) for x in series if x.get("x") is not None and x.get("y") is not None}
+                  api_map={x.get("FSRQ"):float(x["DWJZ"]) for x in full_history["records"] if x.get("FSRQ") and x.get("DWJZ")}
+                  overlap=sorted(set(js_map)&set(api_map))
+                  mism=[{"date":d,"js_nav":js_map[d],"api_nav":api_map[d]} for d in overlap if abs(js_map[d]-api_map[d])>0.0000001]
+                  js_audit={"parsed":True,"count":len(series),
+                            "first_date":min(js_map) if js_map else None,
+                            "last_date":max(js_map) if js_map else None,
+                            "unique_date_count":len(js_map),
+                            "api_js_overlap_count":len(overlap),
+                            "exact_match_count":len(overlap)-len(mism),
+                            "mismatch_count":len(mism),"mismatches_first_100":mism[:100],
+                            "api_dates_not_in_js":sorted(set(api_map)-set(js_map))[:100],
+                            "js_dates_not_in_api":sorted(set(js_map)-set(api_map))[:100]}
+                  (out/"eastmoney-js-normalized.json").write_text(
+                      json.dumps([{"date":js_date(x["x"]),"nav":x["y"]} for x in series],ensure_ascii=False,indent=2),encoding="utf-8")
+          except Exception as e:
+              js_audit["error"]=repr(e)
+          eastmoney["full_history_api"]=full_history
+          eastmoney["js_series_audit"]=js_audit
           report["eastmoney"]=eastmoney
 
           # Check each weekday from 2019-12-01 to the run date. 404 is treated as
