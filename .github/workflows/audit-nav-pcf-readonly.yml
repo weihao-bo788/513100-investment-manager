@@ -9,7 +9,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - name: Install dependency
         run: python -m pip install --disable-pip-version-check requests exchange-calendars
@@ -197,7 +197,7 @@ jobs:
 
           # Check each weekday from 2019-12-01 to the run date. 404 is treated as
           # unavailable/non-trading until reconciled with an authoritative calendar.
-          start=date(2019,12,1); end=datetime.now(timezone.utc).date()
+          start=date(2013,5,15); end=datetime.now(timezone.utc).date()
           base="https://m.gtfund.com/cochin/etf/download/513100/"
           counts={"200":0,"404":0,"other_http":0,"errors":0}
           samples=[]; anomalies=[]; yearly_first={}
