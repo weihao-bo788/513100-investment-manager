@@ -30,7 +30,7 @@ jobs:
               "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0",
               "Accept": "application/json, text/javascript, */*; q=0.01",
               "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-              "Referer": "http://eid.csrc.gov.cn/fund/disclose/index.html",
+              "Referer": "https://eid.csrc.gov.cn/fund/disclose/index.html",
               "X-Requested-With": "XMLHttpRequest"
           })
           report = {
@@ -40,9 +40,9 @@ jobs:
           }
 
           # EID session bootstrap, then the same GET pattern used by the public crawler.
-          eid_url = "http://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
+          eid_url = "https://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
           try:
-              home = s.get("http://eid.csrc.gov.cn/fund/disclose/index.html", timeout=45)
+              home = s.get("https://eid.csrc.gov.cn/fund/disclose/index.html", timeout=45)
               home_status = home.status_code
               ao_data = [
                   {"name":"sEcho","value":"1"},{"name":"iColumns","value":"5"},
