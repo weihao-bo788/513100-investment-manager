@@ -348,3 +348,37 @@ https://www.sse.com.cn/disclosure/fund/etflist/detail.shtml?etfClass=33&fundid=5
 
 本节引用官方2.4版文件：
 https://www.sse.com.cn/services/tradingtech/development/c/10806436/files/cd45f499d9f4468bab7e5c29dfc940da.pdf
+## 16. 新发现：第三方PCF历史列表与XML下载API候选（2026-12-25）
+
+本轮从公开GitHub项目xianyu22/FTdata读取了其ETF PCF脚本源码。该项目提供以下第三方服务调用方式：
+- 按交易日列出ETF PCF：GET https://market.ft.tech/data/api/v1/market/data/etf-pcf/etf-pcfs?date=YYYYMMDD&page=1&page_size=100
+- 按列表返回的filename下载XML：GET https://market.ft.tech/data/api/v1/market/data/etf-pcf/etf-pcfs/{filename}
+- 源码文件：
+  https://github.com/xianyu22/FTdata/blob/main/scripts/etf/get_etf_pcfs.py
+  https://github.com/xianyu22/FTdata/blob/main/scripts/etf/download_etf_pcf.py
+  https://github.com/xianyu22/FTdata/blob/main/scripts/common.py
+
+源码显示：
+- PCF列表接口按日期分页，最大page_size为100；
+- 下载接口使用列表返回的filename，不要求额外请求头；
+- BASE_URL为market.ft.tech；
+- 该项目的示例说明上交所ETF文件名采用ssepcf前缀，但实际文件名必须以列表接口返回值为准。
+
+重要限制：
+1. 这是第三方数据服务，不是上交所官方接口；本轮尝试用网页访问器直接打开API URL时返回不可访问，尚未获得513100任何实际API响应。
+2. 当前网页可访问的技能说明显示此服务提供PCF XML列表与下载，但没有证据表明它提供配套.flg标志文件或历史Creation Time。
+3. 不能仅凭第三方脚本源码认定其历史覆盖、文件完整性、数据来源、更新时间或免费/稳定服务承诺。
+4. 如果未来能从受支持的执行环境调用该API，应先抽样2013、2020、2023、2025/2026多个年份，查513100是否有记录；下载XML后与本项目已有3311份上交所PCF原始文件逐字节/字段对照，核验文件名、TradingDay、PreTradingDay、NAV、NAVperCU及成分篮子；然后检查是否有任何时间戳或配套标志文件。只可将它作为历史PCF文件获取/交叉验证来源，不可在未验证时间戳前当作发布时间证据。
+5. 不把第三方API加入正式回测数据管线，除非完成来源、覆盖、逐日一致性和可用时间审计。
+
+## 17. 接口规范版本更新：2.5版（2026年2月）
+本轮发现此前引用的2.4版已不是当前最新版。上交所官方技术专区可检索到《上海证券交易所特定参与者接口规格说明书（基金公司卷）》2.5版，2026年2月修订。2.5版发布说明称本次主要新增基金公司盘后数据文件项目；其中2.4版的修订主要涉及IOPV计算字段调整。2.5版仍保留ETF文件接口章节。
+官方PDF：https://www.sse.com.cn/services/tradingtech/development/c/10810427/files/ef6b5d85268c4a83b99248a3c1d353ae.pdf
+
+本次从2.5版正文重新核对：
+- 市场机构通过证通云盘获取ETF公告文件；
+- XML版ETF公告文件发送给市场机构时包含标志文件；
+- Creation Date/Creation Time分别是被标志文件的生成日期/生成时间；
+- 每次收到ETF定义文件XML版后15秒内生成公告文件。
+
+因此第14-15节所述标志文件线索在2.5版仍成立；后续引用应优先使用2.5版，不再把2.4版称为最新版。该技术规范仍只说明文件生成与分发机制，不提供2013年以来的逐日历史.flg档案，也不等于实际市场参与者首次接收时间。
