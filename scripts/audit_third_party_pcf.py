@@ -18,7 +18,7 @@ API = "https://api.github.com/repos/y1han/china_etf_pcf/releases/tags/{date}"
 RELEASE = "https://github.com/y1han/china_etf_pcf/releases/download/{date}/{date}.zip"
 GTFUND = "https://m.gtfund.com/cochin/etf/download/513100/{date}"
 OUT = Path(os.environ.get("PCF_AUDIT_OUT", "third-party-pcf-audit"))
-OUT.mkdir(exist_ok=True)
+OUT.mkdir(parents=True, exist_ok=True)
 
 
 def sha256(data):
