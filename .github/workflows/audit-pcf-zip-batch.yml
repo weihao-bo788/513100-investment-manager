@@ -1,0 +1,38 @@
+name: Third-party PCF full-download batch audit (read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      trade_dates:
+        description: "Comma-separated YYYYMMDD dates; batches of about 15-25 dates recommended"
+        required: true
+        default: "20261224,20261223,20261222,20261221,20261218,20261217,20261216,20261215,20261214,20261211,20261210,20261209,20261208,20261207,20261204,20261203,20261202,20261130,20261127,20261126"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependency
+        run: python -m pip install --disable-pip-version-check requests
+      - name: Download and verify selected daily ZIPs
+        env:
+          TRADE_DATES: ${{ inputs.trade_dates }}
+        run: python scripts/audit_pcf_zip_batch.py --dates "$TRADE_DATES"
+      - name: Upload compact evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-pcf-full-download-batch
+          path: pcf-zip-batch-audit/
+          if-no-files-found: warn
+          retention-days: 30
