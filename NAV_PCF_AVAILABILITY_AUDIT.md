@@ -496,3 +496,66 @@ https://github.com/weihao-bo788/513100-investment-manager/actions/workflows/audi
 - 下一步应先运行新增只读工作流，检查最新样本是否存在、SHA-256是否通过、核心PCF字段是否一致；若通过，再扩展为多日期抽样及全年交易日覆盖统计。
 
 本节不改变正式回测门槛：该第三方归档只能先作为文件内容的独立交叉验证源，不得把GitHub Release发布时间用作PCF盘前发布时间；历史逐日真实可用时间审计仍未通过。
+
+
+## 20. 首次真实运行：2026-12-24第三方PCF原始XML交叉核验通过（2026-12-25）
+
+### 20.1 GitHub Actions运行结果
+用户手动触发工作流后，实际取得：
+- Workflow：Third-party PCF cross-check (read-only)
+- Workflow ID：467178580
+- Run ID：51641392828
+- Run number：1
+- 结果：completed / success
+- Job：cross-check，全部步骤成功，包括下载与比较原始PCF XML、上传审计证据Artifact。
+- Artifact ID：17789229273
+- Artifact名称：third-party-pcf-cross-check-20261224
+- Artifact大小：4,914,934 bytes
+- Artifact SHA-256：e9611f28d58065a0f84e4852209323feda6fa0064a1d0ba16f830bfc00680459
+- Artifact下载后包含第三方Release ZIP、513100 XML、GT基金镜像原始响应及audit-report.json。
+
+### 20.2 第三方Release资产完整性
+- Release标签：20261224
+- 资产：20261224.zip
+- 资产大小：5,028,209 bytes
+- GitHub资产元数据预期SHA-256：0388cd9663de80ba7612a7065069c1f2e377b37c7d9ccfa92769c8cd3a459605
+- 实际下载SHA-256：0388cd9663de80ba7612a7065069c1f2e377b37c7d9ccfa92769c8cd3a459605
+- 结果：完全一致。
+- ZIP内匹配文件唯一：SH/513100.SH.xml。
+
+### 20.3 XML解析与两来源逐字节核验
+第三方归档XML解析结果：
+- root：SSEPortfolioCompositionFile
+- fund_code：513100
+- trading_day：20261224
+- pre_trading_day：20261222
+- nav：1.8381
+- nav_per_cu：919029.35
+- record_number：101
+- component_nodes：101
+- XML大小：42,770 bytes
+- XML SHA-256：d05c0e8d9228a58edd6e84e7efc768acf5beaa4a295dddeccf53e06da10977bd
+
+同一日期GT基金镜像端点实际返回：
+https://m.gtfund.com/cochin/etf/download/513100/20261224
+- HTTP状态：200
+- Content-Type：text/xml; charset=utf-8
+- 大小：42,770 bytes
+- SHA-256：d05c0e8d9228a58edd6e84e7efc768acf5beaa4a295dddeccf53e06da10977bd
+- 解析字段与第三方归档完全相同。
+
+因此，本日期两来源XML文件不仅基金代码、交易日、前交易日、NAV、NAVperCU、RecordNumber全部一致，而且SHA-256相同，证明文件逐字节一致。第三方归档资产摘要校验也通过。首次真实下载、解压、解析及镜像交叉核验流程已验证可运行。
+
+### 20.4 时间证据边界仍然不变
+第三方Release的published_at为2026-12-24T02:51:25Z（北京时间10:51:25），晚于开盘。该时间只代表第三方Release发布时间，不能代表上交所PCF生成、上传、证通云盘分发或市场首次可用时间。本次成功只证明文件内容可独立复核，不补足历史盘前可用时间证据。
+
+GT基金镜像响应的HTTP Date为本次抓取时刻（2026-12-24T18:12:25Z）；Last-Modified与ETag均缺失，也不能恢复历史发布时间。
+
+### 20.5 审计结论与下一步
+- 新增的只读工作流首次运行成功，脚本解析和SHA校验均通过；
+- 2026-12-24第三方归档与GT基金镜像原始XML逐字节一致；
+- 这是单日期样本，不代表2026年全年或2013年以来全部PCF日期覆盖；
+- 下一步应扩展到2026年初、年中、年末的多个交易日样本，再按交易日历统计第三方Release缺口，并尽可能核实更早历史年份是否有其他可追溯归档；
+- 即使多日期文件内容核验通过，也仍须单独取得交易所历史.flg/Creation Time或其他可信逐日时间证据，才可判定盘前可用性。
+
+本节不授权启动正式回测。当前仍属于历史PCF文件内容与来源交叉审计阶段；正式回测的数据可用时间门槛尚未满足。
