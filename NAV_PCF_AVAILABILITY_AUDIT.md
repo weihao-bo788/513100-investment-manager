@@ -1483,3 +1483,46 @@ Tushare还公开列出`etf_sh_cons`（ETF每日持仓组合/沪市PCF成分明�
 ### 47.4 当前结论
 
 这条流程将直接检查上交所新版基金档案页引用的`funddetail_new.js`及其同源脚本，较此前仅从页面文字或第三方代码推断更进一步。但在用户手动运行并取得Artifact前，尚无动态脚本内容的新发现；NAV/PCF历史首次盘前可用时间仍未被证明，正式回测继续暂缓。
+
+
+## 48. 新版详情页脚本审计结果：发现PCF下载与基本信息接口定义（2026-12-25）
+
+### 48.1 本次Workflow及Artifact验收
+
+- Workflow Run：`51650404189`，名称为`Audit SSE ETF detail page JavaScript (read-only)`，事件`workflow_dispatch`，状态`completed / success`。
+- Head SHA：`288bab58c06766c74427f58ee98a993ebf244d74`，与本次脚本及工作流提交一致。
+- Job ID：`159654702172`，所有步骤成功。
+- Artifact ID：`17793947167`，名称`sse-etf-page-js-audit`，大小134,583 bytes。
+- Artifact ZIP SHA-256：`c61198ce66d7d9c97592f72276bf3999402f79efc5fa48601624f72483fdf539`，与GitHub Artifact API digest及下载文件实测一致。
+- Artifact包含上交所页面HTML、12个同源JavaScript文件及`audit-report.json`。页面HTTP 200，HTML 56,972 bytes；页面SHA-256为`4b87dfe32be14edd08073d6433258f21edc7e7fc4feddba6cd6a5ea0f42e03a6`。12/12同源脚本下载成功。
+
+### 48.2 官方脚本中发现两个PCF相关接口定义
+
+在官方同源脚本`https://etf.sse.com.cn/xhtml/js/api.js?v=V202103-01`中发现：
+
+- `sgInfo`：`https://query.sse.com.cn/commonQuery.do?isPagination=false&sqlId=COMMON_SSE_CP_JJLB_ETFJJGK_GGSGSHQD_JBXX_C`，注释为“申购赎回清单-基本信息”。
+- `sgDonload`：`https://query.sse.com.cn/etfDownload/downloadETF2Bulletin.do?`，注释为“申购赎回清单下载”。
+- 同一文件定义的PCF成分信息查询为`msciInfo`，使用另一个`commonQuery.do` SQL ID。
+
+这比此前仅依据页面HTML和第三方开源项目推断更进一步：上交所新版站点所引用的官方脚本确实包含PCF基本信息查询和PCF下载端点定义。
+
+### 48.3 关键限制：接口定义不等于实际调用，也未证明支持历史日期
+
+本次静态审计在已下载脚本中只找到上述接口定义；全量Artifact检索未发现`sgDonload`、`sgInfo`或`downloadETF2Bulletin`在其他已下载脚本中的调用点。当前证据不能确认：
+1. 新版详情页运行时是否调用这些接口，或是否由其他未引用/动态加载脚本调用；
+2. 接口实际请求方法、完整参数、响应结构及是否按基金代码请求；
+3. 是否存在历史日期参数、分页或历史文件检索能力；
+4. 返回文件是否带有上传、生成、发布或首次可下载时间戳。
+
+因此，不能把接口定义直接当成已验证可调用的历史接口，也不能据此声称历史接口不存在。
+
+### 48.4 下一步取证顺序
+
+1. 先检查页面HTML中脚本加载顺序及页面初始化代码，确定是否还有动态加载脚本；如有，纳入只读下载和静态审计。
+2. 对新版页面进行浏览器Network（XHR/Fetch）记录，选择513100详情页，记录实际请求URL、方法、参数、响应头和响应体；不猜测历史参数、不进行POST或状态变更。
+3. 若实际请求只返回最新PCF，则记录为公开页面当前快照路径；不再通过猜测参数试探历史日期。
+4. 若真实请求包含历史日期或公告ID参数，再用少量已知交易日做只读复核，并检查响应是否包含可验证时间字段。
+
+### 48.5 阶段结论
+
+本轮首次从上交所新版页面的官方脚本中定位到PCF基本信息查询与下载接口定义，取证进展有效；但仍未取得真实运行时Network请求、历史日期能力或逐日时间戳。此前PCF文件内容完整性审计结果不变，NAV首次公开时间缺口也未解决。**正式回测仍暂不启动。**
