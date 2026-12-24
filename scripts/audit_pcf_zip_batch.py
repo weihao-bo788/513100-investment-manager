@@ -69,8 +69,7 @@ for d in dates:
         if expected and actual!=expected: raise RuntimeError("Release asset SHA-256 mismatch")
         with zipfile.ZipFile(io.BytesIO(zb)) as z:
             names=z.namelist()
-            matches=[n for n in names if n.replace("\\\\","/").upper().endswith("SH/513100.SH.XML")]
-            if not matches: matches=[n for n in names if n.upper().endswith("513100.SH.XML")]
+            matches=[n for n in names if re.search(r"(?:^|/)513100(?:\\.SH)?\\.XML$",n.replace("\\\\","/"),re.IGNORECASE)]
             row["zip_entry_count"]=len(names)
             row["matching_entries"]=matches
             if len(matches)!=1:
