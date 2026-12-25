@@ -5,7 +5,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 OUT=Path("sse-browser-network-audit"); OUT.mkdir(exist_ok=True)
-URL="https://etf.sse.com.cn/fundlist/funddetail/index.shtml?code=513100&category=F110"
+URL="https://etf.sse.com.cn/fundlist/funddetail/index.shtml?code=513100&category=F130"
 SAFE_HEADERS={"accept","content-type","referer","origin","x-requested-with","user-agent"}
 events={"requests":[],"responses":[],"downloads":[],"page_errors":[],"console_errors":[]}
 pending=[]
@@ -81,22 +81,27 @@ async def main():
           parentText:(e.parentElement?.innerText||'').slice(0,160)};
       })""")
       report["download_candidates"]=candidates
-      visible=page.locator(".sg-download:visible")
-      report["visible_download_count"]=await visible.count()
-      if await visible.count():
+      control=page.locator(".sg-download").first
+      report["download_control_count"]=await page.locator(".sg-download").count()
+      report["download_control_display"]=await control.evaluate("(e) => getComputedStyle(e).display") if await control.count() else None
+      report["download_control_parent_text"]=await control.locator("xpath=..").inner_text() if await control.count() else None
+      if await control.count():
         try:
+          # The audited page JS unconditionally hides .sg-download in initData(),
+          # but binds its official download handler to this exact span. Force only
+          # the DOM click event; do not synthesize or guess the resulting URL.
           async with page.expect_download(timeout=25000) as info:
-            await visible.first.click(timeout=10000)
+            await control.click(force=True,timeout=10000)
           dl=await info.value
           path=body_dir/f"download-{len(events['downloads'])+1:02d}.bin"
           await dl.save_as(path)
           data=path.read_bytes()
           events["downloads"].append({"suggested_filename":dl.suggested_filename,"file":f"bodies/{path.name}","bytes":len(data),"sha256":digest(data),"failure":await dl.failure()})
-          report["actions"].append({"action":"click_pcf_download","selector":".sg-download:visible","result":"download_event"})
+          report["actions"].append({"action":"trigger_page_bound_pcf_download_handler","selector":".sg-download","result":"download_event","note":"Control is hidden by page JS; forced DOM click invoked its existing click handler."})
         except Exception as e:
-          report["actions"].append({"action":"click_pcf_download","selector":".sg-download:visible","result":"click_or_download_wait_failed","detail":str(e)[:500]})
+          report["actions"].append({"action":"trigger_page_bound_pcf_download_handler","selector":".sg-download","result":"click_or_download_wait_failed","detail":str(e)[:500]})
       else:
-        report["actions"].append({"action":"click_pcf_download","result":"no_visible_sg_download_control"})
+        report["actions"].append({"action":"trigger_page_bound_pcf_download_handler","result":"span_not_found"})
       await page.wait_for_timeout(5000)
       if pending: await asyncio.gather(*pending,return_exceptions=True)
     except Exception as e:
