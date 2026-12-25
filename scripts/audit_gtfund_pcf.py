@@ -54,18 +54,21 @@ async def main():
         link=page.get_by_text(re.compile("纳指ETF申购赎回清单"))
       if await link.count():
         try:
-          await link.first.click(timeout=15000)
-          report["actions"].append({"action":"click_cathay_513100_pcf_link","result":"clicked"})
-          try: await page.wait_for_load_state("domcontentloaded",timeout=20000)
+          href=await link.first.get_attribute("href")
+          from urllib.parse import urljoin
+          detail_url=urljoin(INDEX,href)
+          report["actions"].append({"action":"open_exact_cathay_513100_pcf_link","result":"navigating_to_dom_href","href":detail_url,"note":"The visible link's click is intercepted by the site's global mask overlay; use the exact href read from the official DOM, without constructing parameters."})
+          await page.goto(detail_url,wait_until="domcontentloaded",timeout=60000)
+          try: await page.wait_for_load_state("networkidle",timeout=20000)
           except Exception: pass
-          await page.wait_for_timeout(5000)
+          await page.wait_for_timeout(4000)
           report["detail_url"]=page.url
           report["detail_title"]=await page.title()
-          report["detail_text"]=(await page.locator("body").inner_text())[:10000]
+          report["detail_text"]=(await page.locator("body").inner_text())[:12000]
           (OUT/"detail-page.html").write_text(await page.content(),encoding="utf8")
-        except Exception as e: report["actions"].append({"action":"click_cathay_513100_pcf_link","result":"click_failed","detail":str(e)[:500]})
+        except Exception as e: report["actions"].append({"action":"open_exact_cathay_513100_pcf_link","result":"navigation_failed","detail":str(e)[:500]})
       else:
-        report["actions"].append({"action":"click_cathay_513100_pcf_link","result":"link_not_found"})
+        report["actions"].append({"action":"open_exact_cathay_513100_pcf_link","result":"link_not_found"})
       await page.wait_for_timeout(4000)
       if pending: await asyncio.gather(*pending,return_exceptions=True)
       (OUT/"index-page.html").write_text(await page.content(),encoding="utf8")
