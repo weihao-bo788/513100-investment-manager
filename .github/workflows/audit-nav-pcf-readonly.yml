@@ -2,6 +2,10 @@ name: Read-only NAV and PCF audit
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/audit-nav-pcf-readonly.yml'
+      - 'scripts/audit_nav_pcf_readonly.py'
 
 permissions:
   contents: read
