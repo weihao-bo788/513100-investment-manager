@@ -5,9 +5,9 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 OUT=Path("sse-browser-network-audit"); OUT.mkdir(exist_ok=True)
-URL="https://etf.sse.com.cn/fundlist/funddetail/index.shtml?code=513100"
+URL="https://etf.sse.com.cn/fundlist/funddetail/index.shtml?code=513100&category=F110"
 SAFE_HEADERS={"accept","content-type","referer","origin","x-requested-with","user-agent"}
-events={"requests":[],"responses":[],"downloads":[]}
+events={"requests":[],"responses":[],"downloads":[],"page_errors":[],"console_errors":[]}
 pending=[]
 body_dir=OUT/"bodies"; body_dir.mkdir(exist_ok=True)
 
@@ -42,6 +42,8 @@ async def main():
       except Exception as e: events["downloads"].append({"suggested_filename":download.suggested_filename,"error":str(e)[:500]})
     page.on("request",lambda req: pending.append(asyncio.create_task(on_request(req))))
     page.on("response",lambda resp: pending.append(asyncio.create_task(on_response(resp))))
+    page.on("pageerror",lambda err: events["page_errors"].append(str(err)[:1000]))
+    page.on("console",lambda msg: events["console_errors"].append(msg.text[:1000]) if msg.type=="error" else None)
     report={"url":URL,"captured_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"read_only":True,"actions":[],"notes":[]}
     try:
       await page.goto(URL,wait_until="domcontentloaded",timeout=60000)
@@ -50,6 +52,7 @@ async def main():
       await page.wait_for_timeout(2500)
       report["page_title"]=await page.title()
       report["final_url"]=page.url
+      report["page_errors_before_click"]=list(events["page_errors"])
       report["page_text_excerpt"]=(await page.locator("body").inner_text())[:6000]
       (OUT/"detail-page.html").write_text(await page.content(),encoding="utf-8")
       # The audited DOM uses .info-tab[data="6"] for the PCF tab and .sg-download for its download control.
@@ -69,6 +72,8 @@ async def main():
           report["pcf_info_wait_error"]=str(e)[:300]
       else:
         report["actions"].append({"action":"click_pcf_disclosure_tab","result":"selector_not_found"})
+      report["trading_day_text"]=await page.locator("#TRADING_DAY").first.inner_text() if await page.locator("#TRADING_DAY").count() else None
+      report["etf_type_page_state"]=await page.evaluate("typeof ETF_TYPE !== 'undefined' ? ETF_TYPE : null")
       candidates=await page.locator(".sg-download").evaluate_all("""els => els.map((e,i) => {
         const r=e.getBoundingClientRect(), s=getComputedStyle(e);
         return {i,visible:r.width>0 && r.height>0 && s.visibility!=='hidden' && s.display!=='none',
@@ -99,9 +104,11 @@ async def main():
     report["requests"]=events["requests"]
     report["responses"]=events["responses"]
     report["downloads"]=events["downloads"]
+    report["page_errors"]=events["page_errors"]
+    report["console_errors"]=events["console_errors"]
     report["notes"]=["Captures real Chromium page requests and responses; sensitive Cookie/Authorization headers are deliberately excluded.","Only the visible PCF disclosure tab and an unambiguous PCF-list download control are eligible for clicking.","No login, POST request authored by this script, guessed historical parameters, or state-changing transaction is performed.","A successful file download or response Date is not by itself proof of historical first-publication time."]
     (OUT/"audit-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
-    print(json.dumps({"page_title":report.get("page_title"),"actions":report.get("actions"),"download_candidates":candidates if "candidates" in locals() else [],"query_requests":[x for x in events["requests"] if "query.sse.com.cn" in x["url"]],"query_responses":[x for x in events["responses"] if "query.sse.com.cn" in x["url"]],"downloads":events["downloads"],"browser_error":report.get("browser_error")},ensure_ascii=False))
+    print(json.dumps({"page_title":report.get("page_title"),"actions":report.get("actions"),"download_candidates":candidates if "candidates" in locals() else [],"query_requests":[x for x in events["requests"] if "query.sse.com.cn" in x["url"]],"query_responses":[x for x in events["responses"] if "query.sse.com.cn" in x["url"]],"downloads":events["downloads"],"trading_day_text":report.get("trading_day_text"),"etf_type_page_state":report.get("etf_type_page_state"),"page_errors":events["page_errors"],"console_errors":events["console_errors"],"browser_error":report.get("browser_error")},ensure_ascii=False))
     await context.close(); await browser.close()
 
 asyncio.run(main())
