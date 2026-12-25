@@ -198,3 +198,46 @@ Artifact 对应 workflow：<https://github.com/weihao-bo788/513100-investment-ma
 4. 下一步需要继续检查官网产品公告的查询参数/底层数据接口，并确认是否存在每日 NAV 条目或可链接的净值公告文件。
 
 **结论不变：** 官方公告列表提供了一个新的、可继续追查的时间元数据入口，但 NAV 逐日首次公开时间仍未通过；不得据此启动正式回测。
+
+
+## 2026-12-25 补充：国泰产品公告检索模板与产品信息披露页核验
+
+继续检查官网公告分页及搜索模板，获得以下可复核信息：
+
+### 公告列表分页
+
+- 官方产品公告第 1 页：<https://www.gtfund.com/Etrade/Report/fundreport/page/1.html>
+- 第 2 页：<https://www.gtfund.com/Etrade/Report/fundreport/page/2.html>
+- 第 3 页：<https://www.gtfund.com/Etrade/Report/fundreport/page/3.html>
+- 第 5 页：<https://www.gtfund.com/Etrade/Report/fundreport/page/5.html>
+- 第 10 页：<https://www.gtfund.com/Etrade/Report/fundreport/page/10.html>
+
+这些页面是全管理人公告时间倒序分页，不是按基金代码的 NAV 历史数据页。可见的 513100 记录仍主要是二级市场溢价风险提示/临时停复牌公告。当前抽查分页没有发现逐日基金份额净值公告条目；这只是抽样观察，不足以证明全站历史记录中绝无此类条目。
+
+### 搜索结果模板透露的数据字段
+
+国泰基金官方搜索结果页面模板（<https://e.gtfund.com/Etrade/Search/>）显示“信息披露及公告”结果对象使用以下字段：
+- `title`：公告标题；
+- `published_at`：页面显示的发表时间；
+- `pdf`：存在 PDF 时直接链接 PDF；
+- `report_id`：无 PDF 时链接站内公告详情；
+- `content`：公告摘要/正文片段。
+
+官网模板还暴露了公告搜索的前端路由形式：
+`/Etrade/Search/index?word=<关键词>&type=reportList`。
+
+这说明公告搜索结果可能提供公告 ID、PDF URL 和发表时间的结构化记录；但本轮网页读取器无法成功打开带查询参数的搜索结果 URL，尚未取得 513100 的实际搜索响应，也未取得该页面背后的 JSON/API 请求和原始数据。
+
+### 513100 产品页“信息披露”入口
+
+官方产品页 <https://www.gtfund.com/product/productlist/haiwai/513100/index.html> 确认基金代码 513100，并提供“信息披露”标签。页面内容区以 iframe 形式加载子页面；本轮可见的默认子页面为“概况”，没有在静态页面文本中直接暴露信息披露标签所对应的请求 URL。故尚不能据此判定该标签是否提供 NAV 逐日公告或发布时间。
+
+### 本轮结论
+
+1. 已确认官方公告搜索模板的字段结构和 reportList 路由模式。
+2. 尚未成功取得该搜索路由的真实查询结果，亦未识别公告系统底层 API。
+3. 抽查的公告分页没有显示每日 NAV 公告，但不构成全历史无记录的证明。
+4. `published_at` 是网站模板使用的显示字段；在没有字段定义、数据库原始记录或系统日志前，不将其直接等同于首次对公众开放时间。
+5. 本轮未取得任何逐日 NAV 首次公开时间证据，NAV 可用时间审计仍未通过，正式回测继续暂停。
+
+下一步应尝试从真实浏览器网络请求或官方可公开静态资源中确认搜索页的数据请求、筛选参数及字段来源；若只能拿到公告展示时间，仍需验证其时间语义和历史完整性。
