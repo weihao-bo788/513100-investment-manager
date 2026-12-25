@@ -92,3 +92,26 @@ EID 子页面提供的筛选项是基金代码及净值日期区间；页面/门
 因此，EID 入口确实存在，但这次自动化核查仍未取得 513100 的 NAV 记录或任何逐条发布时间字段。NAV 首次公开时间审计继续标记未通过。下一步应继续研究该官方页面实际运行时的脚本加载/请求方式，并平行检查国泰官方历史净值公告及其原始发布时间元数据；不可用净值日期或当前网页 Last-Modified 替代。
 
 Artifact 对应 workflow：<https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51754952134>
+
+
+## 2026-12-25 补充：EID 公募基金公告列表接口探测
+
+本轮依据 EID 官方门户首页脚本中可见的精确调用路径，新增只读探测：
+
+- 接口：`https://eid.csrc.gov.cn/fund/disclose/getNewReportGM.do`
+- 官方页面脚本调用形式：`$.getJSON("/fund/disclose/getNewReportGM.do", ...)`
+- 本次尝试：使用同源 Referer、XHR 标识及 JSON Accept 请求头进行 GET。
+- 结果：HTTP 405，返回错误 HTML；未取得 `newReportGMList`，也未能核实 `reportSendDate`、`uploadInfoDetailId` 等公告元数据。
+- 同一轮自动化运行中，EID 净值查询入口、净值 JSON 和披露指引接口也出现 HTTP 405；净值子页面 HTML 本身仍有一次 HTTP 200 响应。
+
+本次新增代码已提交：
+- Commit：`187865ccf2e357b31b8e75c5b93032ef5648b63a`
+- 文件：`scripts/audit_eid_nav_metadata.py`
+
+本次 workflow：
+- Run：<https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51776276001>
+- 运行编号：23；Job `audit` 成功完成。
+- Artifact ID：`17845346006`
+- Artifact SHA-256：`71eff5bc99ec31d5ac2f9d3f82495d9b76ab8033808e6c43c06a06a3e483f4e2`
+
+**审计解释：** 这次成功证明新增探测程序可运行并完整保存了响应证据，但并未成功访问公告列表接口。HTTP 405 是本轮自动化访问限制/响应结果，不能据此推断 EID 无公告记录或无历史上传日志。由于没有返回公告记录及时间字段，NAV 首次公开时间审计仍未通过，正式回测继续暂停。
