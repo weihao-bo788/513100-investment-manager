@@ -1,0 +1,35 @@
+name: Cathay official historical PCF full-coverage audit (read-only)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/audit_gtfund_pcf_batch.py'
+      - '.github/workflows/audit-gtfund-pcf-batch.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check requests exchange-calendars
+      - name: Scan official Cathay historical PCF endpoint
+        run: python scripts/audit_gtfund_pcf_batch.py
+      - name: Upload raw PCF files and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cathay-official-historical-pcf-full-audit
+          path: gtfund-pcf-batch-audit/
+          if-no-files-found: warn
+          retention-days: 30
