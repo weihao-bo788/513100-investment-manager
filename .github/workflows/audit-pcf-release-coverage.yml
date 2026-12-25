@@ -2,6 +2,10 @@ name: Third-party PCF release coverage audit (read-only)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/audit_pcf_release_coverage.py'
+      - '.github/workflows/audit-pcf-release-coverage.yml'
 
 permissions:
   contents: read
