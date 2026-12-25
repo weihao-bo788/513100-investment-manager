@@ -115,7 +115,7 @@ def main():
         "other_http": sum(x.get("status") not in (200,404) for x in rows if "status" in x),
         "errors": sum("error" in x for x in rows),
         "trading_day_mismatch": sum(x.get("anomaly")=="TradingDay_mismatch" for x in rows),
-        "format_parse_anomalies": sum(x.get("anomaly") and x.get("anomaly") != "TradingDay_mismatch" for x in rows),
+        "format_parse_anomalies": sum(bool(x.get("anomaly")) and x.get("anomaly") != "TradingDay_mismatch" for x in rows),
         "xml": sum(x.get("format")=="XML" for x in rows),
         "legacy_text": sum(x.get("format")=="legacy_text" for x in rows),
     }
