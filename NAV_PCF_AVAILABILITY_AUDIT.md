@@ -1895,3 +1895,22 @@ https://e.gtfund.com/Etrade/Jijin/view/id/513100
 - 下一步必须先完成实际查询/下载交互，再检查PCF文件内容、日期覆盖、字段/版本及历史样本；随后另行追查基金公司生成、上传、发布、首次可下载日志或可验证的历史分发记录。
 
 **阶段结论：国泰基金邮件提供的新入口已由真实浏览器证实HTTP 200且包含PCF栏目；官方脚本揭示了PCF查询与下载处理方式。尚未取得实际PCF查询响应或历史原始PCF文件，也未取得历史首次可用时间证据。正式回测继续暂缓。**
+
+
+## 59. 2026-12-25 国泰官方新页面真实 PCF 查询与下载实测
+
+审计运行： [GitHub Actions 51744385565](https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51744385565)，结论 success；证据 artifact ID 17831652991。
+
+### 已验证的事实
+
+1. 客服提供的官方页面 `https://e.gtfund.com/Etrade/Jijin/view/id/513100` 在真实 Chromium 浏览器中 HTTP 200，页面包含“申购/赎回清单”标签、日期输入框、查询按钮和文件下载控件。
+2. 页面下拉选项的内部代码是 `513101`；查询 POST 参数为 `{"api":"info.etf","params":{"code":"513101","date":"2026-12-25T07:06:18.929Z"}}`，响应 `info.etf` HTTP 200，返回基金代码 513100。
+3. 页面自己的下载控件成功下载 XML：`ssepcf_513101_20261225.xml`，HTTP 200，`Content-Type: text/xml`，`Content-Disposition: attachment`，文件 42,769 bytes，SHA-256 `d43bbbbd89149c04eee5b3013adb4c2afdaedc04066e4c585b1d332cd78c13f9`。XML 可解析，根节点 `SSEPortfolioCompositionFile`，含 `TradingDay=20261225`、`PreTradingDay=20261223`、NAV、现金差额、申赎限制及成分证券列表。
+4. 该 XML 的字段中没有上传时间、首次公开时间、生成时间或发布时间。响应头只有当前抓取时的 HTTP Date；没有 Last-Modified、ETag 或可证明历史首次可用时刻的字段。因此只能证明 2026-12-25 本次审计时该页面可查可下载，不能证明该文件在历史交易时点何时首次公开。
+5. 同轮 SSE 官方页面复核：PCF 基本信息查询 HTTP 200；官方批量下载接口连续三次 HTTP 200 但返回 JSON `success=false`、`系统繁忙...`，不是 PCF 文件。
+
+### 下一步
+
+已在 commit `34ce119698ec323b31e130ad6aa9b13a616e1a45` 加入通过国泰页面日期输入框、查询按钮和下载控件抽样检查历史 PCF 的脚本，抽样日期为 2026-12-24、2025-12-25、2020-04-20、2013-05-15。对应运行 [51744826470](https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51744826470) 已排队，等待其返回查询与下载结果。
+
+**审计判断：** 国泰官方页面现已证明具备当前日 PCF 的真实查询/下载能力，并发现一个可继续验证的历史日期入口；历史 PCF 的可检索覆盖范围、历史下载完整性及首次公开时间仍未完成证明。正式回测继续暂停。
