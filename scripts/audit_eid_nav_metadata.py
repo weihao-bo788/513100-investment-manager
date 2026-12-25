@@ -87,9 +87,18 @@ def probe_net_value_subpage(session, report):
    ]
    script_row = {"url": script_url, "attempts": []}
    script_text = ""
+   browser_script_headers = {
+    "Referer": url,
+    "Origin": base,
+    "Accept": "*/*",
+    "Sec-Fetch-Dest": "script",
+    "Sec-Fetch-Mode": "no-cors",
+    "Sec-Fetch-Site": "same-origin",
+    "Cache-Control": "no-cache",
+   }
    for candidate in variants:
     try:
-     sr = session.get(candidate, headers={"Referer": url, "Accept": "application/javascript, text/javascript, */*"}, timeout=(10, 20))
+     sr = session.get(candidate, headers=browser_script_headers, timeout=(10, 20))
      script_raw = sr.content
      attempt = {"url": candidate, "status": sr.status_code, "bytes": len(script_raw),
       "content_type": sr.headers.get("Content-Type")}
