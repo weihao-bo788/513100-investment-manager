@@ -18,9 +18,8 @@ try:
     (OUT/"pcf-info-response.txt").write_bytes(body)
     row={"kind":"pcf_info","url":r.url,"status":r.status_code,"content_type":r.headers.get("Content-Type"),"date":r.headers.get("Date"),"last_modified":r.headers.get("Last-Modified"),"etag":r.headers.get("ETag"),"bytes":len(body),"sha256":hashlib.sha256(body).hexdigest(),"body_prefix":r.text[:1200]}
     report["requests"].append(row); r.raise_for_status()
-    text=r.text
-    m=re.search(r"(?:sseAuditCallback|[\w$.]+)\s*\((.*)\)\s*;?\s*$",text,re.S)
-    payload=json.loads(m.group(1)) if m else json.loads(text)
+    m=re.search(r"(?:sseAuditCallback|[\\w$.]+)\\s*\\((.*)\\)\\s*;?\\s*$",r.text,re.S)
+    payload=json.loads(m.group(1)) if m else json.loads(r.text)
     report["info_payload"]=payload
     results=payload.get("result") if isinstance(payload,dict) else None
     if isinstance(results,list) and results:
@@ -29,12 +28,23 @@ try:
         report["trading_day"]=result.get("TRADING_DAY"); report["pre_trading_day"]=result.get("PRE_TRADING_DAY")
         report["nav"]=result.get("NAV"); report["nav_per_cu"]=result.get("NAVPERCU"); report["etf_type"]=etf_type
         if etf_type:
-            d=s.get(DOWNLOAD,params={"etfType":etf_type},timeout=45,headers={"Referer":PAGE})
-            data=d.content; (OUT/"pcf-download-response.bin").write_bytes(data)
-            report["requests"].append({"kind":"pcf_download","url":d.url,"status":d.status_code,"content_type":d.headers.get("Content-Type"),"content_disposition":d.headers.get("Content-Disposition"),"date":d.headers.get("Date"),"last_modified":d.headers.get("Last-Modified"),"etag":d.headers.get("ETag"),"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"prefix_hex":data[:80].hex(),"prefix_text":data[:300].decode("utf-8","replace")})
+            attempts=[]
+            for attempt in range(1,4):
+                d=s.get(DOWNLOAD,params={"etfType":etf_type},timeout=45,headers={"Referer":PAGE})
+                data=d.content
+                item={"attempt":attempt,"kind":"pcf_download","url":d.url,"status":d.status_code,"content_type":d.headers.get("Content-Type"),"content_disposition":d.headers.get("Content-Disposition"),"date":d.headers.get("Date"),"last_modified":d.headers.get("Last-Modified"),"etag":d.headers.get("ETag"),"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"prefix_hex":data[:80].hex(),"prefix_text":data[:300].decode("utf-8","replace")}
+                attempts.append(item)
+                (OUT/f"pcf-download-attempt-{attempt}.bin").write_bytes(data)
+                if d.status_code == 200 and ("SSEPortfolioCompositionFile" in d.text or d.content[:5] in (b"<?xml",b"PK\\x03\\x04")):
+                    break
+                if attempt < 3:
+                    time.sleep(5)
+            report["download_attempts"]=attempts
+            (OUT/"pcf-download-response.bin").write_bytes((OUT/f"pcf-download-attempt-{attempts[-1]['attempt']}.bin").read_bytes())
+            report["requests"].append(attempts[-1])
         else: report["download_skipped"]="ETF_TYPE missing in actual response"
     else: report["response_note"]="No result[0] object returned; download skipped"
 except Exception as e:
     report["error"]=f"{type(e).__name__}: {e}"
 (OUT/"audit-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
-print(json.dumps({"requests":report["requests"],"trading_day":report.get("trading_day"),"pre_trading_day":report.get("pre_trading_day"),"etf_type":report.get("etf_type"),"error":report.get("error"),"output":str(OUT)},ensure_ascii=False))
+print(json.dumps({"requests":report["requests"],"download_attempts":report.get("download_attempts"),"trading_day":report.get("trading_day"),"pre_trading_day":report.get("pre_trading_day"),"etf_type":report.get("etf_type"),"error":report.get("error"),"output":str(OUT)},ensure_ascii=False))
