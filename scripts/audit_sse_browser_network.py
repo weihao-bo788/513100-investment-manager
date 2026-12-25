@@ -87,21 +87,19 @@ async def main():
       report["download_control_parent_text"]=await control.locator("xpath=..").inner_text() if await control.count() else None
       if await control.count():
         try:
-          # The audited page JS unconditionally hides .sg-download in initData(),
-          # but binds its official download handler to this exact span. Reveal only
-          # that existing control in the isolated browser DOM, then click it normally.
-          # No request URL or parameter is synthesized by the audit script.
-          await control.evaluate("(e) => { e.style.display='inline-block'; e.style.visibility='visible'; }")
+          # Trigger the existing jQuery-bound click handler directly. The official
+          # page deliberately sets display:none on the span, so a physical click
+          # cannot target it. This does not construct or alter the official URL.
           async with page.expect_download(timeout=25000) as info:
-            await control.click(timeout=10000)
+            await page.evaluate("window.jQuery('.sg-download').first().trigger('click')")
           dl=await info.value
           path=body_dir/f"download-{len(events['downloads'])+1:02d}.bin"
           await dl.save_as(path)
           data=path.read_bytes()
           events["downloads"].append({"suggested_filename":dl.suggested_filename,"file":f"bodies/{path.name}","bytes":len(data),"sha256":digest(data),"failure":await dl.failure()})
-          report["actions"].append({"action":"trigger_page_bound_pcf_download_handler","selector":".sg-download","result":"download_event","note":"Control is hidden by page JS; audit revealed the existing span in its isolated browser DOM and clicked its existing handler."})
+          report["actions"].append({"action":"trigger_page_bound_pcf_download_handler","selector":".sg-download","result":"download_event","note":"Triggered the page's existing jQuery click handler; did not synthesize or modify the URL."})
         except Exception as e:
-          report["actions"].append({"action":"trigger_page_bound_pcf_download_handler","selector":".sg-download","result":"click_or_download_wait_failed","detail":str(e)[:500]})
+          report["actions"].append({"action":"trigger_page_bound_pcf_download_handler","selector":".sg-download","result":"handler_or_download_failed","detail":str(e)[:500]})
       else:
         report["actions"].append({"action":"trigger_page_bound_pcf_download_handler","result":"span_not_found"})
       await page.wait_for_timeout(5000)
@@ -113,7 +111,7 @@ async def main():
     report["downloads"]=events["downloads"]
     report["page_errors"]=events["page_errors"]
     report["console_errors"]=events["console_errors"]
-    report["notes"]=["Captures real Chromium page requests and responses; sensitive Cookie/Authorization headers are deliberately excluded.","The PCF disclosure tab is clicked normally. The page hides its own .sg-download span; the audit reveals that exact existing span in the isolated browser DOM, then clicks its existing handler without synthesizing a URL.","No login, POST request authored by this script, guessed historical parameters, or state-changing transaction is performed.","A successful file download or response Date is not by itself proof of historical first-publication time."]
+    report["notes"]=["Captures real Chromium page requests and responses; sensitive Cookie/Authorization headers are deliberately excluded.","The PCF disclosure tab is clicked normally. The page hides its own .sg-download span; the audit triggers its already-bound jQuery click handler without synthesizing a URL.","No login, POST request authored by this script, guessed historical parameters, or state-changing transaction is performed.","A successful file download or response Date is not by itself proof of historical first-publication time."]
     (OUT/"audit-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({"page_title":report.get("page_title"),"actions":report.get("actions"),"download_candidates":candidates if "candidates" in locals() else [],"query_requests":[x for x in events["requests"] if "query.sse.com.cn" in x["url"]],"query_responses":[x for x in events["responses"] if "query.sse.com.cn" in x["url"]],"downloads":events["downloads"],"trading_day_text":report.get("trading_day_text"),"etf_type_page_state":report.get("etf_type_page_state"),"page_errors":events["page_errors"],"console_errors":events["console_errors"],"browser_error":report.get("browser_error")},ensure_ascii=False))
     await context.close(); await browser.close()
