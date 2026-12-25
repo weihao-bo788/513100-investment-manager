@@ -88,7 +88,8 @@ def main():
    if start==0: body=first; r=None
    else:
     try:
-     kw={"params":params} if method=="GET" else {"data":params} if method=="POST_FORM" else {"json":params}
+     page_params={"aoData":json.dumps(ao(start),ensure_ascii=False)}
+     kw={"params":page_params} if method=="GET" else {"data":page_params} if method=="POST_FORM" else {"json":page_params}
      r=s.request("GET" if method=="GET" else "POST",API,timeout=(12,45),**kw)
      if r.status_code!=200: report["errors"].append({"offset":start,"status":r.status_code,"preview":r.text[:1000]}); break
      body=r.json()
