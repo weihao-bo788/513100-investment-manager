@@ -8,11 +8,11 @@ import requests
 
 OUT=Path("eid-nav-metadata-audit"); OUT.mkdir(exist_ok=True)
 HOME="https://eid.csrc.gov.cn/fund/disclose/index.html"
-API="https://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
+API="http://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
 HEADERS={
  "Accept":"application/json, text/javascript, */*; q=0.01",
  "Accept-Language":"zh-CN,zh;q=0.9,en;q=0.8",
- "Referer":HOME,
+ "Referer":"http://eid.csrc.gov.cn/fund/disclose/index.html",
  "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0",
  "X-Requested-With":"XMLHttpRequest",
 }
@@ -198,7 +198,7 @@ def ao(start):
   {"name":"mDataProp_2","value":"fund1"},{"name":"mDataProp_3","value":"fund1"},
   {"name":"mDataProp_4","value":"valuationDate"},{"name":"fundType","value":""},
   {"name":"fundCompanyShortName","value":""},{"name":"fundCode","value":"513100"},
-  {"name":"fundName","value":""},{"name":"startDate","value":"2013-04-25"},
+  {"name":"fundName","value":""},{"name":"startDate","value":"2026-12-01"},
   {"name":"endDate","value":"2026-12-25"},
 ]
 def walk(x,p="",out=None):
@@ -238,10 +238,10 @@ def main():
    except Exception as e: report["scripts"].append({"url":url,"error":repr(e)})
  except Exception as e: report["homepage"]={"error":repr(e)}
  params={"aoData":json.dumps(ao(0),ensure_ascii=False)}
+ # Single bounded request using the exact HTTP endpoint/protocol shown by an independently published implementation.
+ # Do not fan out or paginate until the first response has been inspected.
  attempts=[
-  ("GET",API,{"params":params}),
-  ("POST_FORM",API,{"data":params}),
-  ("POST_JSON",API,{"json":params}),
+  ("GET_HTTP_THIRD_PARTY_CONTRACT",API,{"params":params}),
  ]
  working=None
  for name,url,kwargs in attempts:
