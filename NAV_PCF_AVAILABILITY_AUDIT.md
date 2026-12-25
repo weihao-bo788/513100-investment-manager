@@ -2849,3 +2849,41 @@ EID净值查询表单字段、查询按钮函数名和业务脚本资源路径�
 另一个关键结果：同一批次对官方净值子页面的请求返回HTTP 200并取得3,160字节HTML，确认日期筛选和基金代码输入字段；但其唯一业务脚本 `public_net_value_subpage.js?ver=1.0` 的HTTPS、带缓存参数HTTPS和HTTP三种尝试均返回405。故尚未取得页面的 `search()` 函数及DataTables实际请求契约。
 
 **结论：EID首页公开JSON可访问，但只是每类基金最多5条的最新展示摘要，不覆盖513100，也不提供历史NAV时间戳；净值子页面HTML可取，业务JS仍被拦截。下一步应集中解决该业务JS的真实浏览器获取/请求方式，不再把首页JSON当作历史NAV源。**
+
+
+## 78. EID净值接口线索：独立公开爬虫代码复核（2026-12-25）
+
+本阶段发现并只读检查了一个公开GitHub项目 `lundundiyishenqing/fund_nav_spider`（项目说明为“证监会EID基金净值披露爬虫”）。该项目不是证监会官方代码，代码未经官方背书，因此只作为待验证的第三方技术线索，不直接作为正式数据源或接口规范。
+
+### 78.1 第三方代码披露的请求契约
+
+该项目脚本明确使用：
+- URL：`http://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do`（注意HTTP而非HTTPS）；
+- 方法：GET；
+- 参数：`aoData`，值为JSON序列化的DataTables参数数组；
+- DataTables字段：`sEcho`、`iColumns`、`iDisplayStart`、`iDisplayLength`、`mDataProp_0..4`；
+- 过滤字段：`fundType`、`fundCompanyShortName`、`fundCode`、`fundName`、`startDate`、`endDate`；
+- 头部：`X-Requested-With: XMLHttpRequest`，Referer指向HTTP首页；
+- 预期JSON字段：`aaData`、`iTotalRecords`、`iTotalDisplayRecords`。
+
+该项目说明单只基金代码通过 `fundCode` 参数传入，并建议翻页间隔6秒。其输出字段包含 `valuationDate`、`shareNetValue`、`totalNetValue`、`uploadInfoDetail` 等。代码中把 `update_time` 设为本地抓取时间；**这个字段不是平台首次披露时间**。
+
+### 78.2 与本仓库此前失败请求的差异
+
+此前本仓库的GET/POST测试主要使用HTTPS API地址；第三方代码所示的请求则使用HTTP API地址和HTTP Referer。请求参数数组与DataTables结构基本相符。此前的405可能与协议入口、请求头或网关路由有关，不能简单断言接口不可用。
+
+### 78.3 数据时间语义限制
+
+第三方脚本字段 `valuationDate` 表示净值估值日期；`update_time` 是爬虫本机抓取时间。虽然存在 `uploadInfoDetail` 嵌套对象，但仅凭字段名称不能认定其包含首次公开时间。下一阶段若能取得官方返回JSON，必须原样保存并检查该对象的实际字段、时间定义、时区和来源；如无明确披露时间字段，不得将抓取时间或记录日期替代。
+
+### 78.4 下一小阶段（限定为一次单页请求验证）
+
+只验证第三方公开代码提供的HTTP入口和请求契约：
+- 基金代码仅限513100；
+- 日期范围先缩小到2026-12-01至2026-12-25；
+- 只请求第一页，不自动翻页；
+- 原样保存HTTP状态、响应头、响应体、哈希和JSON字段；
+- 不增加请求频率，不尝试绕过任何访问控制。
+只有返回200且结构符合预期，才进入下一阶段的字段语义审计。
+
+**阶段结论：找到可复核的第三方接口实现线索，但尚未在本仓库环境验证其有效性；EID NAV首次公开时间仍未确认，正式回测继续暂停。**
