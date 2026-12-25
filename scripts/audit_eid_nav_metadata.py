@@ -241,7 +241,7 @@ def main():
  # Single bounded request using the exact HTTP endpoint/protocol shown by an independently published implementation.
  # Do not fan out or paginate until the first response has been inspected.
  attempts=[
-  ("GET_HTTP_THIRD_PARTY_CONTRACT",API,{"params":params}),
+  ("GET",API,{"params":params}),
  ]
  working=None
  for name,url,kwargs in attempts:
