@@ -1,0 +1,35 @@
+name: CSRC EID NAV disclosure metadata audit (read-only)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/audit_eid_nav_metadata.py'
+      - '.github/workflows/audit-eid-nav-metadata.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependency
+        run: python -m pip install --disable-pip-version-check requests
+      - name: Query official CSRC EID NAV disclosure records
+        run: python scripts/audit_eid_nav_metadata.py
+      - name: Upload EID raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: csrc-eid-nav-metadata-audit
+          path: eid-nav-metadata-audit/
+          if-no-files-found: warn
+          retention-days: 30
