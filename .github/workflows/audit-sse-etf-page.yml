@@ -2,6 +2,10 @@ name: Audit SSE ETF detail page JavaScript and browser Network (read-only)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/audit_sse_browser_network.py'
+      - '.github/workflows/audit-sse-etf-page.yml'
 
 permissions:
   contents: read
