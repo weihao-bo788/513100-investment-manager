@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Read-only concurrent audit of Cathay's historical 513100 PCF download endpoint."""
+"""Read-only concurrent audit of Cathay's historical 513100 PCF download endpoint.
+
+This scan is intentionally limited to exchange-calendar sessions and records raw files and response metadata; it does not infer historical first-publication times.
+"""
 import concurrent.futures as cf
 import hashlib, json, re, time
 from datetime import datetime, timezone
