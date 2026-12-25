@@ -22,7 +22,8 @@ def probe_portal_routes(session, report):
  routes = [
   "https://eid.csrc.gov.cn/",
   "https://eid.csrc.gov.cn/fund/",
-  "https://eid.csrc.gov.cn/fund/disclose/index.html",\n  "https://eid.csrc.gov.cn/fund/subpage/public_net_value_subpage.html",
+  "https://eid.csrc.gov.cn/fund/disclose/index.html",
+  "https://eid.csrc.gov.cn/fund/subpage/public_net_value_subpage.html",
   "http://eid.csrc.gov.cn/fund/disclose/index.html",
   "https://fund.csrc.gov.cn/",\n  "https://eid.csrc.gov.cn/fund/subpage/public_net_value_subpage.js?ver=1.0",
  ]
