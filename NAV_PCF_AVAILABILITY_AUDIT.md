@@ -1679,3 +1679,41 @@ PCF基本信息接口本次返回：
 - NAV逐日首次公开时间证据仍未解决；PCF历史盘前首次可用时间证据仍未解决。正式回测继续暂缓。
 
 **结论：真实浏览器Network链路已捕获，官方PCF数据接口可读，但网页下载处理程序仍返回“系统繁忙”，没有取得PCF文件或历史首次公开时间证据。正式回测不具备启动条件。**
+
+
+## 52. 2026-12-25 官方下载事件处理程序jQuery触发复核
+
+### 52.1 Run与Artifact验收
+
+- Workflow Run：`51715015354`，run number 13，事件`push`，最终状态`completed / success`；Head SHA：`3cedfe62f83a279a026f244287dd428100bbca57`。
+- Job ID：`159867867184`；Chromium安装、页面捕获、真实浏览器Network与PCF下载捕获、只读证据上传步骤全部成功。
+- Artifact ID：`17820721983`，名称`sse-etf-page-js-audit`，317,994 bytes。
+- Artifact SHA-256：`8850ddf17d369f4fc441a8542877c53a439ad2020f3e184a8fa411bcf9b75f56`；下载后实测与GitHub Artifact API digest一致。
+- Artifact内包含官方详情页HTML及脚本、浏览器Network审计报告/响应体、PCF GET接口审计报告和原始响应。
+
+### 52.2 本轮处理程序触发与Network结果
+
+- 审计通过页面内已加载的jQuery，对原有`.sg-download`元素调用其已绑定的click处理程序；没有手工拼接下载URL，也没有猜测历史日期或文件ID参数。
+- 页面动作日志记录：点击PCF信息披露页签成功；触发页面绑定的下载处理程序后，Playwright未收到浏览器download事件，等待25秒超时。
+- 尽管没有浏览器下载事件，Network仍捕获到处理程序实际发出的GET请求：
+  `https://query.sse.com.cn/etfDownload/downloadETF2Bulletin.do?&etfType=44`
+- 该请求HTTP 200，但响应Content-Type为`application/json;charset=UTF-8`、长度105 bytes，正文明确为`success=false`、`error=系统繁忙...`、`errorType=ExceptionInterceptor`。
+- 响应SHA-256：`1764f7597794aa433ac04699cf37d8f291f47876aae91d045694e26c86c63978`，与Run 51714791765浏览器请求以及Run 51712913670三次直接GET错误响应完全一致。
+- 响应Date为`Fri, 25 Dec 2026 03:12:37 GMT`；无Content-Disposition、Last-Modified、ETag；没有下载文件，也没有PCF XML/ZIP或CreationDate/CreationTime字段。
+- 页面当日PCF基本信息接口仍HTTP 200并返回`TRADING_DAY=20261225`、`PRE_TRADING_DAY=20261223`、`NAV=￥1.8610`、`NAVPERCU=￥930491.35`、`ETF_TYPE=44`、`FILE_ID=1547846`、`RECORD_NUM=101`；申赎状态字段为“不允许申购/赎回”。本轮PCF成分接口HTTP 200，响应头显示长度27,511 bytes，但因页面导航后响应体读取失败，本轮未保存该响应体；此前Run 51714182310已完整保存并解析101条成分记录。
+
+### 52.3 复核结论
+
+1. 本轮进一步确认：通过页面原有jQuery事件处理程序触发后，浏览器确实向上交所下载端点发出了真实GET请求；下载失败不是单纯由Playwright找不到可见按钮造成。
+2. 直接GET与真实页面处理程序请求返回相同的105字节业务错误体，且SHA-256一致。当前证据足以说明本次公开下载路径仍未成功交付PCF文件。
+3. HTTP 200仅代表HTTP请求得到响应，不代表业务下载成功。不得将错误响应当作PCF文件，也不得将HTTP Date当作PCF历史发布时间。
+4. 本轮未发现新的历史文件ID参数或历史日期查询能力；`FILE_ID=1547846`仍只是当前基本信息响应字段，尚无证据证明其可用于历史PCF检索。
+5. 上交所当前PCF基本信息与成分数据查询接口可用，但PCF文件下载端点持续返回业务错误；这不证明历史PCF不存在，也不排除其他授权或机构分发渠道。
+
+### 52.4 下一步与回测门槛
+
+- 不再对同一公开下载URL进行无意义的高频重复重试。下一步转向官方证据申请：向上交所及国泰基金申请若干代表性历史交易日的原始PCF文件，以及文件生成、上传、交易所接收、证通云盘发布/首次可下载时间和版本替换记录。
+- 若官方仅提供文件生成时间，仍需另行确认该时间与市场参与者首次可用时间之间的关系。
+- NAV逐日首次公开时间证据仍未解决；PCF历史逐日盘前首次可用时间证据仍未解决。当前已完成的NAV数值/日期完整性、PCF内容一致性及当前接口调用链审计，均不能替代历史可用时间审计。
+
+**结论：Run 51715015354通过，Artifact及原始证据已核验；页面原有下载处理程序真实发出请求，但上交所仍返回“系统繁忙”，没有取得PCF文件。正式回测继续暂缓。**
