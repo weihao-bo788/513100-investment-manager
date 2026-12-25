@@ -71,6 +71,40 @@ async def main():
     await page.wait_for_timeout(3000)
     report["after_pcf_url"]=page.url
     if page.url!=URL: report["download_landing_text"]=(await page.locator("body").inner_text())[:4000]
+    # Query a small, explicit sample across eras through the visible date field and query/download controls.
+    report["historical_samples"]=[]
+    for sample_date in ["2026-12-24","2025-12-25","2020-04-20","2013-05-15"]:
+     sample={"requested_date":sample_date}
+     try:
+      field=page.locator("#enddate")
+      await field.evaluate("(el,d)=>{el.setAttribute('value',d);el.value=d;el.dispatchEvent(new Event('change',{bubbles:true}));}",sample_date)
+      async with page.expect_response(lambda r: r.url.endswith("/info.etf") and r.request.method=="POST",timeout=30000) as info_wait:
+       await page.locator(".J_etf_search").click(timeout=10000)
+      info_resp=await info_wait.value
+      sample["query_status"]=info_resp.status
+      sample["query_request_body"]=info_resp.request.post_data
+      try:
+       payload=await info_resp.json()
+       sample["returned_trading_day"]=next((v for k,v,_ in payload.get("info",[]) if k=="交易日"),None)
+       sample["returned_fund_code"]=next((v for k,v,_ in payload.get("info",[]) if k=="基金代码"),None)
+       sample["has_constituents"]=bool(payload.get("securities"))
+       sample["top_level_keys"]=list(payload.keys())
+      except Exception as e: sample["query_parse_error"]=str(e)[:300]
+      try:
+       await page.wait_for_function("() => {const e=document.querySelector('.J_etf_base');return !!e && e.innerText.trim().length>0 && !e.innerText.includes('loading')}",timeout=20000)
+       sample["panel_text"]=(await page.locator(".J_etf_base").inner_text())[:1800]
+      except Exception as e: sample["panel_wait_error"]=str(e)[:300]
+      async with page.expect_download(timeout=30000) as dl_wait:
+       await page.locator(".J_etf_download").first.click(timeout=10000)
+      dl=await dl_wait.value
+      target=body_dir/f"historical-{sample_date.replace('-','')}.xml"
+      await dl.save_as(target)
+      raw=target.read_bytes()
+      sample.update({"download_filename":dl.suggested_filename,"download_bytes":len(raw),"download_sha256":sha(raw),"download_file":f"bodies/{target.name}","download_failure":await dl.failure(),"download_prefix":raw[:300].decode("utf-8","replace")})
+     except Exception as e:
+      sample["error"]=f"{type(e).__name__}: {e}"[:600]
+     report["historical_samples"].append(sample)
+     await page.wait_for_timeout(500)
     (OUT/"page-after-pcf.html").write_text(await page.content(),encoding="utf-8")
   except Exception as e: report["browser_error"]=f"{type(e).__name__}: {e}"
   await page.wait_for_timeout(1500)
