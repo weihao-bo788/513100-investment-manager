@@ -111,6 +111,39 @@ def probe_net_value_subpage(session, report):
  report["net_value_subpage"] = result
  print(f"EID NAV subpage: {result.get('status', result.get('error'))}", flush=True)
 
+def probe_homepage_nav_json(session, report):
+ """Probe the homepage NAV JSON endpoint explicitly referenced by the official index.js."""
+ url = "https://eid.csrc.gov.cn/fund/disclose/indexDailyReportData.json"
+ row = {"url": url}
+ try:
+  headers = {
+   "Accept": "application/json, text/javascript, */*; q=0.01",
+   "Referer": HOME,
+   "X-Requested-With": "XMLHttpRequest",
+  }
+  r = session.get(url, headers=headers, timeout=(10, 20))
+  raw = r.content
+  (OUT / "indexDailyReportData.json").write_bytes(raw)
+  row.update({
+   "status": r.status_code, "final_url": r.url, "bytes": len(raw),
+   "headers": {k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server"] if r.headers.get(k)},
+   "sha256": hashlib.sha256(raw).hexdigest(),
+   "body_preview": raw[:1600].decode("utf-8", "replace"),
+  })
+  if r.status_code == 200:
+   try:
+    data = r.json()
+    row["top_level_keys"] = sorted(data.keys()) if isinstance(data, dict) else []
+    row["tabnum"] = data.get("tabnum") if isinstance(data, dict) else None
+    row["contains_513100"] = "513100" in json.dumps(data, ensure_ascii=False)
+    row["data_keys"] = sorted(k for k in data if k.startswith("data")) if isinstance(data, dict) else []
+   except Exception as e:
+    row["json_parse_error"] = repr(e)
+ except Exception as e:
+  row["error"] = repr(e)
+ report["homepage_nav_json"] = row
+ print(f"EID homepage NAV JSON: {row.get('status', row.get('error'))}", flush=True)
+
 def ao(start):
  return [
   {"name":"sEcho","value":"1"},{"name":"iColumns","value":"5"},{"name":"sColumns","value":""},
@@ -136,6 +169,7 @@ def main():
          "homepage":{},"scripts":[],"attempts":[],"pages":[],"records":[],"errors":[]}
  probe_portal_routes(s, report)
  probe_net_value_subpage(s, report)
+ probe_homepage_nav_json(s, report)
  try:
   h=s.get(HOME,timeout=(12,30))
   raw=h.content; (OUT/"homepage.html").write_bytes(raw)
