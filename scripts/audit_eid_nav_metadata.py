@@ -49,6 +49,33 @@ def probe_portal_routes(session, report):
   report["portal_routes"].append(row)
   print(f"EID portal route {i}/{len(routes)}: {row.get('status', row.get('error'))}", flush=True)
 
+def probe_net_value_subpage(session, report):
+ """Fetch the official net-value subpage discovered in the portal's own index.js."""
+ base = "https://eid.csrc.gov.cn"
+ url = base + "/fund/subpage/public_net_value_subpage.html"
+ result = {"url": url}
+ try:
+  r = session.get(url, headers={"Referer": HOME}, timeout=(10, 20))
+  raw = r.content
+  html = raw.decode("utf-8", "replace")
+  (OUT / "public_net_value_subpage.html").write_bytes(raw)
+  result.update({
+   "status": r.status_code, "final_url": r.url, "bytes": len(raw),
+   "headers": {k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server"] if r.headers.get(k)},
+   "sha256": hashlib.sha256(raw).hexdigest(),
+   "form_tags": re.findall(r"<form\\b[^>]*>", html, re.I)[:20],
+   "input_tags": re.findall(r"<input\\b[^>]*>", html, re.I)[:100],
+   "select_tags": re.findall(r"<select\\b[^>]*>", html, re.I)[:30],
+   "script_srcs": re.findall(r"""<script[^>]+src=["']([^"']+)""", html, re.I)[:30],
+   "endpoint_literals": sorted(set(re.findall(r"""["']([^"']+/(?:[^"']+\\.do|[^"']+\\.json)(?:\\?[^"']*)?)["']""", html, re.I)))[:100],
+   "has_datatables": "DataTable" in html or "dataTable" in html,
+  })
+  (OUT / "public_net_value_subpage.html.txt").write_text(html, encoding="utf-8")
+ except Exception as e:
+  result["error"] = repr(e)
+ report["net_value_subpage"] = result
+ print(f"EID NAV subpage: {result.get('status', result.get('error'))}", flush=True)
+
 def ao(start):
  return [
   {"name":"sEcho","value":"1"},{"name":"iColumns","value":"5"},{"name":"sColumns","value":""},
@@ -73,6 +100,7 @@ def main():
  report={"generated_at_utc":datetime.now(timezone.utc).isoformat(),"fund_code":"513100","read_only":True,
          "homepage":{},"scripts":[],"attempts":[],"pages":[],"records":[],"errors":[]}
  probe_portal_routes(s, report)
+ probe_net_value_subpage(s, report)
  try:
   h=s.get(HOME,timeout=(12,30))
   raw=h.content; (OUT/"homepage.html").write_bytes(raw)
