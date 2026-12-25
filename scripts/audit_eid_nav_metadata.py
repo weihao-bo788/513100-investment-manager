@@ -242,8 +242,9 @@ def main():
  # Bounded protocol matrix based on the publicly documented GET crawler pattern:
  # test HTTP/HTTPS and GET/POST-form once each; do not paginate until a valid aaData response is inspected.
  browser_headers={
-  "Origin":"https://eid.csrc.gov.cn",
-  "Referer":HOME,
+  "Origin":"http://eid.csrc.gov.cn",
+  "Referer":"http://eid.csrc.gov.cn/fund/disclose/index.html",
+  "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0",
   "Accept":"application/json, text/javascript, */*; q=0.01",
   "X-Requested-With":"XMLHttpRequest",
   "Sec-Fetch-Dest":"empty",
