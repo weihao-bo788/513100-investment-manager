@@ -2,6 +2,10 @@ name: Third-party PCF ZIP entry coverage audit (read-only)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/audit_pcf_zip_entries.py'
+      - '.github/workflows/audit-pcf-zip-entry-coverage.yml'
 
 permissions:
   contents: read
