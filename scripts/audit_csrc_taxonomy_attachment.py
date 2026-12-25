@@ -24,10 +24,18 @@ try:
   tables=[]
   for ti,t in enumerate(doc.tables):
    tables.append({"table_index":ti,"rows":[[c.text for c in row.cells] for row in t.rows]})
-  text="\n".join(paras)
+  text="\\n".join(paras)
   (OUT/"extracted-text.txt").write_text(text,encoding="utf-8")
-  rpt.update({"docx_valid":True,"paragraph_count":len(paras),"table_count":len(tables),"paragraphs":paras,"tables":tables})
+  rpt.update({"detected_format":"DOCX","docx_valid":True,"paragraph_count":len(paras),"table_count":len(tables),"paragraphs":paras,"tables":tables})
+ elif r.status_code==200 and raw.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):
+  import subprocess
+  (OUT/"official-taxonomy-introduction.doc").write_bytes(raw)
+  p=subprocess.run(["antiword",str(OUT/"official-taxonomy-introduction.doc")],capture_output=True,text=True,timeout=60)
+  text=p.stdout
+  (OUT/"extracted-text.txt").write_text(text,encoding="utf-8")
+  rpt.update({"detected_format":"legacy Word binary DOC (OLE)","docx_valid":False,"antiword_returncode":p.returncode,"extracted_characters":len(text),"extracted_text_preview":text[:30000],"extract_stderr":p.stderr[:2000]})
  else:
+  rpt["detected_format"]="unknown or error response"
   rpt["docx_valid"]=False
   rpt["body_preview"]=raw[:1200].decode("utf-8","replace")
 except Exception as e:
