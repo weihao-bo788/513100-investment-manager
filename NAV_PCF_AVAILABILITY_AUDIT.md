@@ -2741,3 +2741,36 @@ F10 API及JS序列均只提供历史估值日期和数值，没有逐条公告/�
 - 这不代表子页面不存在：URL由官方首页现行脚本直接引用；只代表当前自动化请求方式被服务器拒绝。
 
 下一步应从已成功加载的官方首页脚本继续追踪其明确引用的JSON入口（例如首页净值信息的 `/fund/disclose/indexDailyReportData.json`），确认是否可访问、是否包含513100以及是否能揭示基金内部ID/详情页路由。该JSON即使可访问，也须先确认它只是首页最新净值列表还是历史记录；不得把首页数据误当成历史完整序列。
+
+
+## 76. EID官方净值子页面结构确认（2026-12-25）
+
+运行：[GitHub Actions 51753832365](https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51753832365)，状态 `completed / success`；Artifact ID `17836185629`。
+
+### 76.1 页面结构已取得
+
+官方页面 `https://eid.csrc.gov.cn/fund/subpage/public_net_value_subpage.html` 返回HTTP 200，3,160 bytes，SHA-256：
+`fbd16cbdc977416b775b1d287a467b80901c241c123a5d893ea4f4208e557e56`。
+
+HTML直接确认净值查询页面包含：
+- 基金管理人简称输入框：`fundCompanyShortName`；
+- 基金代码输入框：`fund_code`；
+- 基金简称输入框：`fund_name`；
+- 基金类型下拉框：`fund_type`；
+- 开始日期：`startDate`；
+- 结束日期：`endDate`；
+- 查询按钮调用：`search()`；
+- 结果表格ID：`show_table_content`。
+
+页面引用业务脚本：
+`/fund/subpage/public_net_value_subpage.js?ver=1.0`。
+
+### 76.2 当前阻塞点
+
+本轮尝试按HTML引用地址GET业务脚本，返回HTTP 405（2,657 bytes错误页），没有取得脚本源码。此前候选接口 `/fund/disclose/getPublicFundJZInfoMore.do` 的GET、POST表单、POST JSON也均为405。
+
+本轮报告的脚本源码提取正则还出现一次正则编译错误；该错误发生在证据提取阶段，不改变已经保存的原始HTML和HTTP响应，也不能作为EID接口本身的失败证据。下一阶段会修正提取器并单独测试官方脚本的原始URL、缓存参数变体和HTTP/HTTPS入口，仍只使用GET，不绕过访问控制。
+
+### 76.3 阶段结论
+
+**已确认官方EID净值查询页面的真实筛选字段和前端业务脚本路径；尚未取得业务脚本，未确认真实查询接口、请求方法、分页结构或历史净值记录。** 不将首页候选接口当作已确认接口。NAV首次公开时间仍无可用证据，正式回测继续暂停。
