@@ -1914,3 +1914,23 @@ https://e.gtfund.com/Etrade/Jijin/view/id/513100
 已在 commit `34ce119698ec323b31e130ad6aa9b13a616e1a45` 加入通过国泰页面日期输入框、查询按钮和下载控件抽样检查历史 PCF 的脚本，抽样日期为 2026-12-24、2025-12-25、2020-04-20、2013-05-15。对应运行 [51744826470](https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51744826470) 已排队，等待其返回查询与下载结果。
 
 **审计判断：** 国泰官方页面现已证明具备当前日 PCF 的真实查询/下载能力，并发现一个可继续验证的历史日期入口；历史 PCF 的可检索覆盖范围、历史下载完整性及首次公开时间仍未完成证明。正式回测继续暂停。
+
+
+## 60. 外部公开逐日 PCF 档案候选源（2026-12-25）
+
+发现公开仓库 [y1han/china_etf_pcf](https://github.com/y1han/china_etf_pcf)，README 声明逐交易日抓取沪深 ETF PCF，保留原始 XML ZIP，并提供未经清洗的 SH/SZ INFO 与 COMPONENT Parquet。源码 `fetcher.py` 可核验其抓取路径：
+- 上交所：`https://query.sse.com.cn/etfDownload/downloadETF2Bulletin.do?fundCode={symbol}`
+- 深交所：`https://reportdocs.static.szse.cn/files/text/ETFDown/pcf_{symbol}_{trade_date}.xml`
+
+GitHub Releases API 可验证的公开档案从 `20260112` 开始；2026-12-25 的 release `published_at=2026-12-25T02:51:43Z`（北京时间 10:51:43），当日 ZIP 和 INFO/COMPONENT 文件均已公开。该仓库在 2026-01-10 创建，当前最多 232 个日档案（API 第 1、2、3 页分别 100、100、32 条；最早发布 2026-01-12）。
+
+### 审计价值与限制
+
+1. 该仓库保存每日原始 XML 与发布日期，可作为 2026-01-12 之后的独立历史快照候选；对每个 release 的发布时间，可建立“该归档副本最迟在此时已公开”的可验证时间边界。
+2. 这不是交易所或基金公司官方源；其发布时间不是交易所原始 PCF 首次发布时间，且不证明发布前何时可用。源码直接调用 SSE 下载端点，数据源仍依赖交易所响应。
+3. 仓库创建时间及最早 release 限制了历史覆盖：无法覆盖 2013—2026-01-11 的长期历史样本。当前尚未直接检查 ZIP 内是否含 `513100.SSE.xml`，也尚未将其原始 XML 与国泰官网下载结果逐字段比对。
+4. 不将该仓库 Parquet 的字段值当作官方发布时刻；只有 release 的公开时间戳能作为本仓库副本的公开时间边界。不能据此把该时刻前推到交易时点。
+
+### 后续核验
+
+待可获取 release ZIP 后，抽查 2026-12-25、2026-01-12 两个日期，确认 513100 文件是否存在、XML 内容及 SHA-256；再对照国泰页面同日清单。若通过，可把它作为 2026-01-12 起的独立交叉校验/保守可用时间证据，不替代官方历史发布时间证明。
