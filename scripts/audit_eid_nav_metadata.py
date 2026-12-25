@@ -80,27 +80,34 @@ def probe_net_value_subpage(session, report):
   combined = html + "\\n" + "\\n".join(inline_scripts)
   for i, src in enumerate(external_scripts[:20], 1):
    script_url = urljoin(url, src)
-   script_row = {"url": script_url}
-   try:
-    sr = session.get(script_url, headers={"Referer": url}, timeout=(10, 20))
-    script_raw = sr.content
-    script_text = script_raw.decode("utf-8", "replace")
-    (OUT / f"nav-subpage-script-{i:02d}.js").write_bytes(script_raw)
-    script_row.update({"status": sr.status_code, "bytes": len(script_raw),
-     "sha256": hashlib.sha256(script_raw).hexdigest()})
+   variants = [
+    script_url,
+    script_url + ("&" if "?" in script_url else "?") + "t=20261225083000",
+    urljoin("http://eid.csrc.gov.cn", src),
+   ]
+   script_row = {"url": script_url, "attempts": []}
+   script_text = ""
+   for candidate in variants:
+    try:
+     sr = session.get(candidate, headers={"Referer": url, "Accept": "application/javascript, text/javascript, */*"}, timeout=(10, 20))
+     script_raw = sr.content
+     attempt = {"url": candidate, "status": sr.status_code, "bytes": len(script_raw),
+      "content_type": sr.headers.get("Content-Type")}
+     script_row["attempts"].append(attempt)
+     if sr.status_code == 200 and len(script_raw) > 1000:
+      script_text = script_raw.decode("utf-8", "replace")
+      (OUT / f"nav-subpage-script-{i:02d}.js").write_bytes(script_raw)
+      script_row.update({"status": sr.status_code, "bytes": len(script_raw),
+       "sha256": hashlib.sha256(script_raw).hexdigest(), "successful_url": candidate})
+      break
+    except Exception as script_error:
+     script_row["attempts"].append({"url": candidate, "error": repr(script_error)})
+   if script_text:
     combined += "\\n" + script_text
-   except Exception as script_error:
-    script_row["error"] = repr(script_error)
    result["external_scripts"].append(script_row)
-  # Capture likely data endpoints, request methods, and date/code parameter names from source.
-  endpoint_patterns = [
-   r"""["']([^"']+\\.do(?:\\?[^"']*)?)["']""",
-   r"""url\\s*:\\s*["']([^"']+)["']""",
-   r"""(?:\\$\\.getJSON|\\$\\.get|\\$\\.post)\\s*\\(\\s*["']([^"']+)["']""",
-  ]
-  endpoints = set()
-  for pattern in endpoint_patterns:
-   endpoints.update(re.findall(pattern, combined, re.I))
+  # Use conservative literal extraction; retain full source artifacts for manual review.
+  endpoints = set(re.findall(r"""["']([^"']+\\.do(?:\\?[^"']*)?)["']""", combined, re.I))
+  endpoints.update(re.findall(r"""url\\s*:\\s*["']([^"']+)["']""", combined, re.I))
   result["endpoint_literals"] = sorted(endpoints)[:100]
   result["request_method_hits"] = [combined[max(0,m.start()-250):m.start()+650]
    for m in list(re.finditer(r"""(?:type|method)\\s*:\\s*["'](?:get|post)["']""", combined, re.I))[:20]]
