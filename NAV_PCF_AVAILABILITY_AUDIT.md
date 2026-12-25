@@ -1526,3 +1526,43 @@ Tushare还公开列出`etf_sh_cons`（ETF每日持仓组合/沪市PCF成分明�
 ### 48.5 阶段结论
 
 本轮首次从上交所新版页面的官方脚本中定位到PCF基本信息查询与下载接口定义，取证进展有效；但仍未取得真实运行时Network请求、历史日期能力或逐日时间戳。此前PCF文件内容完整性审计结果不变，NAV首次公开时间缺口也未解决。**正式回测仍暂不启动。**
+
+
+## 49. 2026-12-25 上交所新版详情页动态脚本审计（第二轮）
+
+### 49.1 运行与Artifact验收
+- Workflow Run：`51712134200`，workflow_dispatch，completed/success；Head SHA：`3e351ecdeda8faeb0737db5c1a05c0cc08e9b4e0`。
+- Job：`159858549940`，全部步骤success。
+- Artifact：`17819541812`，名称`sse-etf-page-js-audit`，295,110 bytes。
+- Artifact ZIP SHA256：`e4efae7d654ef01e859e7bbed87e5fb6e1eef148f853ced8aeca1ed26f175c61`，与GitHub Artifact digest及下载文件实测一致。
+- 页面HTTP 200；HTML 56,972 bytes。HTML script src 13项；`#loadjs`动态加载清单4项；去重后16个同源脚本，16/16下载成功。
+- 本轮扩展脚本审计器，除HTML script src外还解析`#loadjs`逗号分隔脚本列表，保存每个脚本原文、SHA256和命中行。
+
+### 49.2 确认的实际代码调用关系
+- 动态脚本`/xhtml/js/funddetail_new.js?v=V3.1.2_20260712`已成功取得，文件SHA256为`289cc708da8d...`（完整值保存在Artifact审计报告）。
+- 页面代码从URL参数读取基金代码：`code = GetQueryString("code")`。
+- 用户点击信息披露区的“公告申购赎回清单”标签（tab index 6）时，代码调用`getSGlist()`。
+- `getSGlist()`以GET方式调用`$api.sgInfo`，参数为`FUNDID2: code`；返回字段包括`TRADING_DAY`、`PRE_TRADING_DAY`、`NAV`、`NAVPERCU`及申购赎回限制等，并用于页面展示。
+- 同一函数以相同参数调用`$api.msciInfo`获取成分明细。
+- `$api.sgInfo`实际定义为上交所`commonQuery.do`查询，SQL ID为`COMMON_SSE_CP_JJLB_ETFJJGK_GGSGSHQD_JBXX_C`；`$api.msciInfo`对应成分信息SQL ID `COMMON_SSE_CP_JJLB_ETFJJGK_GGSGSHQD_COMPONENT_C`。
+- “申购赎回清单下载”按钮调用`$api.sgDonload`，拼接的参数只有`etfType: ETF_TYPE`；`ETF_TYPE`由`sgInfo`返回结果赋值。该下载URL没有在此调用处拼接基金代码、交易日期、公告日期或分页参数。
+- 上述证据证明前端代码存在实际调用路径及参数构造逻辑；本次仍是静态源码审计，未在浏览器中实际触发点击，也未捕获真实运行时XHR/Fetch请求和响应。
+
+### 49.3 对历史PCF能力的判断
+- 已确认的PCF页面基本信息查询请求只使用`FUNDID2=code`，未见历史日期参数。
+- 已确认的PCF下载按钮只使用`etfType`，未见历史日期/公告ID参数。
+- 因此，现有新版详情页前端代码证据指向“当前PCF快照/当前清单展示与下载”路径，尚未发现通过该页面前端接口检索任意历史日期PCF的功能。
+- 这不是“上交所后台不存在历史PCF接口”的证明；其他历史档案、授权接口或交易所内部系统仍未排除。
+- 当前页面“更多历史数据”链接指向旧版成交概况页面，不应误认作历史PCF档案入口。
+- 页面展示的`TRADING_DAY`、`PRE_TRADING_DAY`、`NAV`等字段是当前查询响应业务字段；本次没有证据证明响应包含首次发布/首次可下载时间戳。
+
+### 49.4 下一步取证
+1. 在只读条件下，对已确认的GET接口做最小化请求验证：先用`FUNDID2=513100`查询，记录响应结构、返回交易日和字段；不猜测额外历史参数。
+2. 若返回当前PCF基本信息，再按响应中实际返回的`ETF_TYPE`测试已确认下载URL，记录文件类型、内容和是否包含生成/发布时间字段。
+3. 如需要确认浏览器运行时是否确实发出这些请求，再进行一次真实Network捕获；静态调用路径不替代运行时证据。
+4. 只有接口真实响应或官方档案证据明确支持历史日期和时间戳，才继续设计历史PCF可用时间审计。
+
+### 49.5 回测结论
+- 本轮缩小了上交所新版详情页的功能边界：已发现的前端PCF查询/下载路径未显示历史日期参数。
+- 未获得PCF历史逐日首次公开/可用时间，也未解决NAV首次公开时间缺口。
+- 仍不满足正式回测启动条件；不得把当前页面查询时间、PCF文件生成时间或第三方归档时间当作历史盘前可用时间。
