@@ -1,4 +1,4 @@
-# 证监会官方《证券投资基金信息披露XBRL标引规范（Taxonomy）》简介：Antiword提取文本\n\n来源：证监会公告[2008]35号页面的实际附件链接。\n原始文件SHA-256：58dea89a1f65a1fa033186c79f22ef301f602fd293b922be17914acde1451048\n文件签名：OLE Compound File（旧版Word .doc），尽管URL后缀和HTTP Content-Type标注为.docx。\n解析工具：Antiword；提取字符数：15,508。\n\n附件：
+# 证监会官方《证券投资基金信息披露XBRL标引规范（Taxonomy）》相关内容摘录与整理摘要\n\n来源：证监会公告[2008]35号页面的实际附件链接。\n原始文件SHA-256：58dea89a1f65a1fa033186c79f22ef301f602fd293b922be17914acde1451048\n文件签名：OLE Compound File（旧版Word .doc），尽管URL后缀和HTTP Content-Type标注为.docx。\n解析工具：Antiword；原始完整提取为15,508字符。本仓库此文件仅保存与项目相关的字段、命名规则和分类码摘录/整理摘要，并非完整逐字转录。\n\n附件：
              《证券投资基金信息披露XBRL标引规范（Taxonomy）》简介
 
      一、XBRL技术框架介绍
