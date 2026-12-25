@@ -1622,3 +1622,60 @@ Tushare还公开列出`etf_sh_cons`（ETF每日持仓组合/沪市PCF成分明�
 - NAV逐日首次公开时间缺口仍未解决；PCF历史盘前首次可用时间也未解决。历史NAV数值/日期完整性及PCF文件内容一致性审计，不能替代时间可用性审计。
 
 **结论：本次公开GET下载路径三次重试均未成功返回PCF；没有新增历史时间证据。正式回测仍不满足启动条件，继续暂缓。**
+
+
+## 51. 2026-12-25 官方详情页真实浏览器Network与PCF下载处理程序实测
+
+### 51.1 运行与证据文件
+
+- Workflow Run：`51714791765`，事件`push`，最终`completed / success`；Head SHA：`f6f273386c1aba7c42178dd0bb7a109e4d9162c5`。
+- 浏览器审计脚本提交：`545e74ab9e333a05ec015e13ecbf95f979a963d1`；随后为避免上交所静态页面偶发403阻断浏览器审计，工作流将静态抓取步骤改为`continue-on-error: true`。
+- Artifact ID：`17820977096`，名称`sse-etf-page-js-audit`，317,996 bytes。
+- Artifact SHA-256：`002b7a6dc08847535387debdb399b519003be07b1a981110a71264d4dfd02804`，下载后实测与GitHub Artifact digest一致。
+- 本次浏览器访问地址：`https://etf.sse.com.cn/fundlist/funddetail/index.shtml?code=513100&category=F130`。
+- 通过上交所基金分类接口返回的字典确认`F130`为“跨境ETF”；基金基本信息接口返回513100为ETF，名称为纳斯达克100交易型开放式指数证券投资基金，标的指数纳斯达克100指数，管理人为国泰基金管理有限公司。故本次使用F130，而非先前试验用的F110。
+
+### 51.2 浏览器实际运行时请求链路已捕获
+
+Chromium成功加载详情页、点击PCF页签`.info-tab[data="6"]`，并取得PCF基本信息和成分数据。Network中观察到以下真实GET请求，均为HTTP 200：
+
+1. 基金分类字典：`commonQuery.do?sqlId=COMMON_JJZWZ_JJLB_JJLX_C`。
+2. 基金基本信息：`commonQuery.do?sqlId=COMMON_JJZWZ_JJLB_JJXQ_JBXX_C&FUND_CODE=513100`。
+3. PCF基本信息：`commonQuery.do?isPagination=false&sqlId=COMMON_SSE_CP_JJLB_ETFJJGK_GGSGSHQD_JBXX_C&FUNDID2=513100`。
+4. PCF成分数据：`commonQuery.do?isPagination=false&sqlId=COMMON_SSE_CP_JJLB_ETFJJGK_GGSGSHQD_COMPONENT_C&FUNDID2=513100`。
+
+PCF基本信息接口本次返回：
+
+- `TRADING_DAY=20261225`，`PRE_TRADING_DAY=20261223`；
+- `NAV=￥1.8610`，`NAVPERCU=￥930491.35`；
+- `ETF_TYPE=44`，`FILE_ID=1547846`，`RECORD_NUM=101`；
+- `CREATION_REDEMPTION=不允许申购/赎回`。
+
+成分接口返回101条记录。此前同一官方组件接口的完整响应已在Run `51714182310` Artifact中保存并解析，结果同样为101条记录。以上确认了浏览器运行时数据链路及当前数据响应，不等同于历史PCF文件首次公开时间证据。
+
+### 51.3 点击官方页面绑定的下载处理程序：真实URL和响应
+
+- 官方页面脚本将下载事件绑定在`.sg-download`元素上，处理程序读取页面运行时变量`ETF_TYPE`，拼接`$api.sgDonload + "&etfType=" + ETF_TYPE`，再创建临时`a`元素触发GET。
+- 页面初始化代码同时无条件执行`$(".sg-download").hide()`，所以桌面和移动端的两个下载span在当前页面DOM中均为`display:none`。为验证其现有处理程序，本次审计只在隔离的无登录浏览器DOM中临时显示该span，再点击原有元素；没有手工构造下载URL或猜测参数。
+- 捕获到的真实浏览器请求为：`GET https://query.sse.com.cn/etfDownload/downloadETF2Bulletin.do?&etfType=44`。注意实际URL带有`?&`，这是页面原始处理程序拼接产生的形式。
+- HTTP状态200，但响应`Content-Type: application/json;charset=UTF-8`、`Content-Length: 105`，响应体为`success=false`、`error=系统繁忙...`、`errorType=ExceptionInterceptor`。
+- 响应SHA-256：`1764f7597794aa433ac04699cf37d8f291f47876aae91d045694e26c86c63978`，与此前直接GET三次重试的错误响应SHA完全相同。
+- 没有产生浏览器下载文件；Playwright等待下载事件超时，但Network已捕获上述请求及HTTP 200错误响应。HTTP 200不能视为PCF下载成功。
+- 响应没有提供可用的PCF XML/ZIP、Content-Disposition、Last-Modified或ETag；Date为本轮请求响应时间`Fri, 25 Dec 2026 03:10:50 GMT`，不是历史首次公开时间。
+
+### 51.4 证据结论及边界
+
+1. 现已从真实浏览器确认PCF基本信息接口、成分接口及官方页面下载处理程序的完整运行时调用链，不再只是静态JavaScript推断。
+2. 官方详情页当前展示的PCF数据接口可正常返回；但页面下载处理程序触发的GET下载端点本次仍返回“系统繁忙”业务错误。此前直接GET的`?etfType=44`与浏览器真实GET的`?&etfType=44`均未取得文件。
+3. 这证明本次测试条件下公开下载路径未能交付PCF文件，不证明PCF历史文件不存在，也不证明不存在其他授权、分发或交易系统渠道。
+4. 页面当前的下载span被初始化脚本隐藏，是本次不能进行普通可见点击的原因；隔离DOM临时显示后触发了原有处理程序，捕获到的请求参数与页面脚本一致。
+5. 当前接口的`FILE_ID`字段仍无证据表明可作为历史文件下载ID；不能据此猜测历史文件参数。
+6. 浏览器请求与响应的Date字段仅记录本轮抓取时间，无法恢复历史逐日首次公开时间。
+
+### 51.5 下一步
+
+- 当前公开详情页接口已能提供当日PCF基本信息和成分列表，但下载文件端点返回业务错误。下一步优先向上交所申请样本日的PCF原始文件及发布/传送/首次可下载记录，并向国泰基金核对其留存的历史PCF公告文件与发布时间。
+- 如取得历史PCF样本，应逐日比对TradingDay、PreTradingDay、NAV、成分数量、文件版本及生成/传送时间，并区分文件生成时间与市场参与者首次可用时间。
+- NAV逐日首次公开时间证据仍未解决；PCF历史盘前首次可用时间证据仍未解决。正式回测继续暂缓。
+
+**结论：真实浏览器Network链路已捕获，官方PCF数据接口可读，但网页下载处理程序仍返回“系统繁忙”，没有取得PCF文件或历史首次公开时间证据。正式回测不具备启动条件。**
