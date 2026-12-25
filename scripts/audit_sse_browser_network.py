@@ -8,6 +8,7 @@ OUT=Path("sse-browser-network-audit"); OUT.mkdir(exist_ok=True)
 URL="https://etf.sse.com.cn/fundlist/funddetail/index.shtml?code=513100"
 SAFE_HEADERS={"accept","content-type","referer","origin","x-requested-with","user-agent"}
 events={"requests":[],"responses":[],"downloads":[]}
+pending=[]
 body_dir=OUT/"bodies"; body_dir.mkdir(exist_ok=True)
 
 def digest(data): return hashlib.sha256(data).hexdigest()
@@ -39,8 +40,8 @@ async def main():
         data=path.read_bytes()
         events["downloads"].append({"suggested_filename":download.suggested_filename,"file":f"bodies/{path.name}","bytes":len(data),"sha256":digest(data),"failure":await download.failure()})
       except Exception as e: events["downloads"].append({"suggested_filename":download.suggested_filename,"error":str(e)[:500]})
-    page.on("request",lambda req: asyncio.create_task(on_request(req)))
-    page.on("response",lambda resp: asyncio.create_task(on_response(resp)))
+    page.on("request",lambda req: pending.append(asyncio.create_task(on_request(req))))
+    page.on("response",lambda resp: pending.append(asyncio.create_task(on_response(resp))))
     report={"url":URL,"captured_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"read_only":True,"actions":[],"notes":[]}
     try:
       await page.goto(URL,wait_until="domcontentloaded",timeout=60000)
@@ -51,50 +52,48 @@ async def main():
       report["final_url"]=page.url
       report["page_text_excerpt"]=(await page.locator("body").inner_text())[:6000]
       (OUT/"detail-page.html").write_text(await page.content(),encoding="utf-8")
-      # Open the PCF disclosure tab using its visible label.
-      tab=page.get_by_text(re.compile("公告申购赎回清单"))
+      # The audited DOM uses .info-tab[data="6"] for the PCF tab and .sg-download for its download control.
+      tab=page.locator('.info-tab[data="6"]')
+      report["tab_selector_count"]=await tab.count()
       if await tab.count():
-        await tab.first.click(timeout=10000)
-        report["actions"].append({"action":"click_pcf_disclosure_tab","result":"clicked"})
-        await page.wait_for_timeout(2500)
+        await tab.first.click(timeout=15000)
+        report["actions"].append({"action":"click_pcf_disclosure_tab","selector":".info-tab[data='6']","result":"clicked"})
+        try:
+          await page.wait_for_function("""() => {
+            const e=document.querySelector('#TRADING_DAY');
+            return !!(e && e.textContent.trim());
+          }""",timeout=20000)
+          report["pcf_info_rendered"]=True
+        except Exception as e:
+          report["pcf_info_rendered"]=False
+          report["pcf_info_wait_error"]=str(e)[:300]
       else:
-        report["actions"].append({"action":"click_pcf_disclosure_tab","result":"label_not_found"})
-      # Inspect visible download controls; only click the control explicitly associated with the PCF list.
-      candidates=await page.locator("a,button,[onclick]").evaluate_all("""els => els.filter(e => {
-        const r=e.getBoundingClientRect(), s=getComputedStyle(e), t=(e.innerText||e.textContent||'').trim();
-        const oc=e.getAttribute('onclick')||'';
-        return r.width>0 && r.height>0 && s.visibility!=='hidden' && (t.includes('下载') || /sgDonload|downloadETF2Bulletin/i.test(oc));
-      }).map((e,i)=>({i,tag:e.tagName,text:(e.innerText||e.textContent||'').trim().slice(0,180),onclick:e.getAttribute('onclick'),href:e.getAttribute('href'),id:e.id,cls:String(e.className).slice(0,180)}))""")
+        report["actions"].append({"action":"click_pcf_disclosure_tab","result":"selector_not_found"})
+      candidates=await page.locator(".sg-download").evaluate_all("""els => els.map((e,i) => {
+        const r=e.getBoundingClientRect(), s=getComputedStyle(e);
+        return {i,visible:r.width>0 && r.height>0 && s.visibility!=='hidden' && s.display!=='none',
+          text:(e.innerText||e.textContent||'').trim(),className:String(e.className),
+          parentText:(e.parentElement?.innerText||'').slice(0,160)};
+      })""")
       report["download_candidates"]=candidates
-      target=None
-      for i,c in enumerate(candidates):
-        if ("申购赎回清单" in c["text"] and "下载" in c["text"]) or "sgDonload" in (c.get("onclick") or ""):
-          target=i; break
-      if target is not None:
-        # Rebuild the same visible candidate list and click only the identified PCF download control.
-        await page.locator("a,button,[onclick]").evaluate_all("""els => {
-          const visible = e => { const r=e.getBoundingClientRect(), s=getComputedStyle(e); return r.width>0 && r.height>0 && s.visibility!=='hidden'; };
-          const e = els.find(e => visible(e) && (((e.innerText||e.textContent||'').includes('申购赎回清单') && (e.innerText||e.textContent||'').includes('下载')) || /sgDonload/i.test(e.getAttribute('onclick')||'')));
-          if (e) e.setAttribute('data-sse-audit-pcf-download','1');
-        }""")
-        loc=page.locator('[data-sse-audit-pcf-download="1"]')
-        if await loc.count():
-          try:
-            async with page.expect_download(timeout=20000) as info:
-              await loc.first.click(timeout=10000)
-            dl=await info.value
-            path=body_dir/f"download-{len(events['downloads'])+1:02d}.bin"
-            await dl.save_as(path)
-            data=path.read_bytes()
-            events["downloads"].append({"suggested_filename":dl.suggested_filename,"file":f"bodies/{path.name}","bytes":len(data),"sha256":digest(data),"failure":await dl.failure()})
-            report["actions"].append({"action":"click_pcf_download","result":"download_event"})
-          except Exception as e:
-            report["actions"].append({"action":"click_pcf_download","result":"clicked_or_wait_failed","detail":str(e)[:500]})
-        else:
-          report["actions"].append({"action":"click_pcf_download","result":"candidate_found_but_safe_locator_not_resolved"})
+      visible=page.locator(".sg-download:visible")
+      report["visible_download_count"]=await visible.count()
+      if await visible.count():
+        try:
+          async with page.expect_download(timeout=25000) as info:
+            await visible.first.click(timeout=10000)
+          dl=await info.value
+          path=body_dir/f"download-{len(events['downloads'])+1:02d}.bin"
+          await dl.save_as(path)
+          data=path.read_bytes()
+          events["downloads"].append({"suggested_filename":dl.suggested_filename,"file":f"bodies/{path.name}","bytes":len(data),"sha256":digest(data),"failure":await dl.failure()})
+          report["actions"].append({"action":"click_pcf_download","selector":".sg-download:visible","result":"download_event"})
+        except Exception as e:
+          report["actions"].append({"action":"click_pcf_download","selector":".sg-download:visible","result":"click_or_download_wait_failed","detail":str(e)[:500]})
       else:
-        report["actions"].append({"action":"click_pcf_download","result":"no_unambiguous_pcf_download_control_found"})
+        report["actions"].append({"action":"click_pcf_download","result":"no_visible_sg_download_control"})
       await page.wait_for_timeout(5000)
+      if pending: await asyncio.gather(*pending,return_exceptions=True)
     except Exception as e:
       report["browser_error"]=f"{type(e).__name__}: {e}"
     report["requests"]=events["requests"]
