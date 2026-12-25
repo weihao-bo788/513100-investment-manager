@@ -5,7 +5,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 OUT=Path("sse-browser-network-audit"); OUT.mkdir(exist_ok=True)
-URL="https://etf.sse.com.cn/fundlist/funddetail/index.shtml?code=513100&category=F130"
+URL="https://www.sse.com.cn/disclosure/fund/etflist/detail.shtml?etfClass=33&fundid=513100"
 SAFE_HEADERS={"accept","content-type","referer","origin","x-requested-with","user-agent"}
 events={"requests":[],"responses":[],"downloads":[],"page_errors":[],"console_errors":[]}
 pending=[]
