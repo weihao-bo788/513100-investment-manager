@@ -1,0 +1,26 @@
+name: Cross-check 2026-08-25 renamed PCF
+on:
+  push:
+    paths:
+      - 'scripts/crosscheck_pcf_20260825.py'
+      - '.github/workflows/crosscheck-pcf-20260825.yml'
+permissions:
+  contents: read
+jobs:
+  crosscheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --disable-pip-version-check requests
+      - run: python scripts/crosscheck_pcf_20260825.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pcf-20260825-crosscheck
+          path: pcf-20260825-diagnostic/
+          if-no-files-found: warn
+          retention-days: 30
