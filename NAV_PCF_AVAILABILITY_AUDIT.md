@@ -2726,3 +2726,18 @@ F10 API及JS序列均只提供历史估值日期和数值，没有逐条公告/�
 下一阶段只做一件事：继续沿EID页面原生流程，下载并检查 `public_net_value_subpage.html` 及其后续动态脚本，确认页面实际绑定的净值查询端点、请求方法、字段和分页参数；先以513100单只基金做低频验证。只有取得真实页面调用证据后，才尝试批量历史查询，不再盲目重复当前405的候选请求。
 
 **阶段结论：EID门户及前端脚本可访问，净值接口候选已定位但请求契约尚未正确复现；本轮没有NAV记录或首次公开时间证据。正式回测继续暂停。**
+
+
+### 72.7 净值信息子页面路由的只读验证（2026-12-25）
+
+根据72.6节官方首页脚本 `index.js?ver=0.3`，净值信息栏目通过jQuery `.load()` 请求 `/fund/subpage/public_net_value_subpage.html`。本轮按该脚本明确写出的URL直接请求，没有猜测参数。
+
+运行：[GitHub Actions 51753688495](https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51753688495)，状态 `completed / success`；Artifact ID `17835992795`。
+
+结果：
+- 请求URL：`https://eid.csrc.gov.cn/fund/subpage/public_net_value_subpage.html`；
+- 返回HTTP 405，响应为Tengine HTML拦截页，2,657字节；
+- 没有取得预期子页面HTML，因此没有表单字段、DataTables配置或净值查询请求URL可供解析；
+- 这不代表子页面不存在：URL由官方首页现行脚本直接引用；只代表当前自动化请求方式被服务器拒绝。
+
+下一步应从已成功加载的官方首页脚本继续追踪其明确引用的JSON入口（例如首页净值信息的 `/fund/disclose/indexDailyReportData.json`），确认是否可访问、是否包含513100以及是否能揭示基金内部ID/详情页路由。该JSON即使可访问，也须先确认它只是首页最新净值列表还是历史记录；不得把首页数据误当成历史完整序列。
