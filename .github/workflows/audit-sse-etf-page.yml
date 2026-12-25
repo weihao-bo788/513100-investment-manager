@@ -6,6 +6,7 @@ on:
     paths:
       - 'scripts/audit_sse_browser_network.py'
       - 'scripts/audit_gtfund_pcf.py'
+      - 'scripts/audit_gtfund_direct_url.py'
       - '.github/workflows/audit-sse-etf-page.yml'
 
 permissions:
@@ -33,6 +34,8 @@ jobs:
         run: python scripts/audit_sse_browser_network.py
       - name: Audit Cathay Fund official 513100 PCF page (read-only)
         run: python scripts/audit_gtfund_pcf.py
+      - name: Audit exact Cathay Fund URL supplied by customer service (read-only)
+        run: python scripts/audit_gtfund_direct_url.py
       - name: Verify current 513100 PCF GET endpoints (read-only)
         run: python scripts/audit_sse_pcf_live.py
       - name: Upload read-only evidence
@@ -44,6 +47,7 @@ jobs:
             sse-etf-page-audit/
             sse-browser-network-audit/
             gtfund-pcf-audit/
+            gtfund-direct-url-audit/
             sse-pcf-live-audit/
           if-no-files-found: warn
           retention-days: 30
