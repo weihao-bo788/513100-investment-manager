@@ -21,11 +21,11 @@ jobs:
         run: python -m pip install --disable-pip-version-check requests
       - name: Capture public SSE page and same-origin scripts
         run: python scripts/audit_sse_etf_page.py
-      - name: Upload read-only evidence
+      - name: Verify current 513100 PCF GET endpoints (read-only)\n        run: python scripts/audit_sse_pcf_live.py\n      - name: Upload read-only evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sse-etf-page-js-audit
-          path: sse-etf-page-audit/
+          path: sse-etf-page-audit/\n            sse-pcf-live-audit/
           if-no-files-found: warn
           retention-days: 30
