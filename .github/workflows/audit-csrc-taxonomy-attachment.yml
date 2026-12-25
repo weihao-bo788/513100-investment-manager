@@ -1,0 +1,30 @@
+name: CSRC Taxonomy attachment audit (read-only)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/audit_csrc_taxonomy_attachment.py'
+      - '.github/workflows/audit-csrc-taxonomy-attachment.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install document parser
+        run: python -m pip install --disable-pip-version-check requests python-docx
+      - name: Download exact official attachment and inspect
+        run: python scripts/audit_csrc_taxonomy_attachment.py
+      - name: Upload raw evidence and parsed report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: csrc-taxonomy-attachment-audit
+          path: csrc-taxonomy-attachment-audit/
+          if-no-files-found: warn
+          retention-days: 30
