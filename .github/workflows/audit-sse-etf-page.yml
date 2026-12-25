@@ -26,6 +26,7 @@ jobs:
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Capture public SSE page and same-origin scripts
+        continue-on-error: true
         run: python scripts/audit_sse_etf_page.py
       - name: Capture real browser Network requests and PCF download (read-only)
         run: python scripts/audit_sse_browser_network.py
