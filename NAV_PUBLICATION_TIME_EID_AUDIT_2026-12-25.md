@@ -704,3 +704,27 @@ Artifact 对应 workflow：<https://github.com/weihao-bo788/513100-investment-ma
 - 如历史日志已不存在，书面说明可提供的最早时间范围、记录保留政策及无法提供的原因。
 
 该清单只是后续拟申请的数据规格，不代表已经向国泰基金发出请求。任何邮件必须先交用户审阅并获得明确发送确认。
+
+
+## 2026-12-25 补充：发现国泰官方产品页独立“净值查询”入口及 iframe 目标
+
+本轮发现一个此前未单独记录的官方产品页面入口：
+
+- 513100 官方“业绩”页：<https://www.gtfund.com/product/productlist/haiwai/513100/netvalue/index.html>
+- 页面可读结构包含“业绩走势图”和“净值查询”两个模块；净值查询区显示时间段选择、起始日期、终止日期和查询控件。
+- 页面中的 iframe 链接解析到：<https://www.gtfund.com/webapps/products/products-yeji?fundcode=513100>
+- 网页读取工具对该 iframe 目标直接打开返回不可访问错误，因而未取得 iframe 正文、脚本、请求参数或接口响应。
+- 这是一条与网上交易详情页 `/Etrade/Jijin/view/id/513100` 不同的官方产品页数据入口，值得后续单独追踪；但目前仅确认存在净值查询 UI 和 iframe URL，尚未取得历史 NAV 数据。
+- 页面可读文本没有给出逐条 NAV 首次公开时间、上传时间、入库时间、修订时间或历史版本字段。即使 iframe 后续能返回日期和值，也仍须单独验证时间元数据。
+
+### 本轮结论与边界
+
+1. 新发现官方“业绩—净值查询”入口及其 iframe URL，避免只盯网上交易详情页控件。
+2. iframe URL 已由页面链接解析确认，不是猜测路由；但目标页面当前无法由网页读取工具打开。
+3. 尚未取得 iframe 静态脚本、XHR/fetch 路由、历史 NAV 响应或发布元数据。
+4. 该入口可作为后续技术排查目标，但不能据此认定已取得历史 NAV 或首次公开时间证据。
+5. NAV 可用时间审计仍未通过；正式回测继续暂停。
+
+证据：
+- 官方净值查询页面：<https://www.gtfund.com/product/productlist/haiwai/513100/netvalue/index.html>
+- 页面解析出的 iframe 目标：<https://www.gtfund.com/webapps/products/products-yeji?fundcode=513100>
