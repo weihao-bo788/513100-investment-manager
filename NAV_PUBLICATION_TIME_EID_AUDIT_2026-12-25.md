@@ -929,3 +929,26 @@ Artifact 对应 workflow：<https://github.com/weihao-bo788/513100-investment-ma
 如果需要用户配合浏览器捕获，将只要求一次查询，并提示先删除 Cookie、Authorization、账户标识等敏感信息；如果转为邮件申请，先提供完整草稿供审阅，不擅自发送。
 
 **状态不变：** NAV 首次公开时间审计未通过；正式回测继续暂停。
+
+
+## 2026-12-25 补充：iPhone Safari 对业绩查询 iframe 的用户端复核
+
+本轮在用户 iPhone Safari 上按步骤实际打开官方 513100 业绩页，并执行了页面内及独立地址两项检查。用户提供的页面截图显示：
+
+- 外层官方页面能够显示部分基金行情摘要及“业绩走势图 / 净值查询”标签；
+- 内嵌内容区域明确显示 `404 Not Found`；
+- 点击“净值查询”标签后，用户反馈仍显示相同 404；
+- 将已由外层页面确认的 iframe 地址单独打开：`https://www.gtfund.com/webapps/products/products-yeji?fundcode=513100`，用户再次反馈显示相同 404。
+
+### 证据边界
+
+1. 这是 iPhone Safari 用户端的实际可见结果，补充了此前网页读取工具无法打开 iframe 的现象。
+2. 该结果说明本次设备/访问路径下，iframe 页面内容无法正常加载；不能据此断言国泰服务端所有环境均返回 404，也不能推断历史 NAV 数据或后台接口不存在。
+3. 本轮没有取得 HTTP 响应头、iframe HTML、JS 资源清单、XHR/fetch 请求或响应体；没有捕获 HAR，也没有取得 NAV 数值历史记录或任何逐条首次公开时间字段。
+4. 不建议用户为此安装未知代理/抓包应用或 HTTPS 根证书。iPhone/iPad 单机 Safari 不具备桌面浏览器 DevTools 的完整 Network 捕获能力。
+
+### 下一步
+
+iPhone 端重复打开相同入口的测试已完成，不再要求用户重复尝试。若用户家中有 Mac，可考虑 Safari Web Inspector 远程检查；若有 Windows 或 Mac 电脑，可用桌面 Chrome/Edge DevTools 捕获 iframe Document、JS 和一次日期查询触发的 XHR/fetch。iPad 本身不能替代桌面 DevTools。若没有电脑，则优先保留向国泰基金申请后台逐日日志的方案；邮件仍须先交用户审阅并取得本次明确发送确认。
+
+**审计状态不变：** 仅确认 iPhone Safari 当前访问显示 404；NAV 首次公开时间审计仍未通过，正式回测继续暂停。
