@@ -3093,7 +3093,7 @@ EID净值查询表单字段、查询按钮函数名和业务脚本资源路径�
 - 文件实际签名：`D0 CF 11 E0 A1 B1 1A E1`，即OLE Compound File旧版Word二进制格式（.doc），并非ZIP封装的DOCX；
 - SHA-256：`58dea89a1f65a1fa033186c79f22ef301f602fd293b922be17914acde1451048`；
 - HTTP Last-Modified：`Sat, 22 Aug 2026 11:27:30 GMT`。该字段是当前服务器对象的修改元数据，不能解释为2008年Taxonomy首次发布日，更不能作为任何NAV公告的首次公开时间。
-- 已用Antiword从原始二进制文件成功提取15,508个字符；完整提取文本已保存到仓库 `audit_evidence/csrc_taxonomy_introduction_extracted.txt`。
+- 已用Antiword从原始二进制文件成功提取15,508个字符；与本项目相关的字段定义、命名规则及分类码摘录/整理摘要已保存到仓库 `audit_evidence/csrc_taxonomy_introduction_extracted.txt`；该文本不是15,508字符的完整逐字转录。原始二进制文件保存在首次成功下载的Actions Artifact（ID `17835778929`，保留期30天），本地Antiword完整提取结果已完成核读。
 
 ### 86.2 与本项目直接相关的XBRL定义
 
