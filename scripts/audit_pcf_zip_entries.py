@@ -13,20 +13,20 @@ OUT=Path("pcf-zip-entry-audit")
 OUT.mkdir(parents=True, exist_ok=True)
 API="https://api.github.com/repos/y1han/china_etf_pcf/releases"
 s=requests.Session()
-retry=Retry(total=5,connect=5,read=5,status=5,backoff_factor=1.5,status_forcelist=[429,500,502,503,504],allowed_methods=["GET","HEAD"],raise_on_status=False)
+retry=Retry(total=10,connect=10,read=10,status=10,backoff_factor=2.0,status_forcelist=[429,500,502,503,504],allowed_methods=["GET","HEAD"],raise_on_status=True)
 s.mount("https://",HTTPAdapter(max_retries=retry))
 s.headers.update({"Accept":"application/vnd.github+json","User-Agent":"513100-PCF-zip-entry-audit/1.0"})
 releases=[]
 page=1
 while True:
-    r=s.get(API,params={"per_page":100,"page":page},timeout=60)
+    r=s.get(API,params={"per_page":20,"page":page},timeout=(20,120))
     r.raise_for_status()
     batch=r.json()
     if not batch: break
     releases.extend(batch)
-    if len(batch)<100: break
+    if len(batch)<20: break
     page+=1
-    time.sleep(.2)
+    time.sleep(1.0)
 
 records=[]
 for rel in releases:
