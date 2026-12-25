@@ -8,7 +8,8 @@ import requests
 
 OUT=Path("eid-nav-metadata-audit"); OUT.mkdir(exist_ok=True)
 HOME="https://eid.csrc.gov.cn/fund/disclose/index.html"
-API="http://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
+API_HTTP="http://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
+API_HTTPS="https://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
 HEADERS={
  "Accept":"application/json, text/javascript, */*; q=0.01",
  "Accept-Language":"zh-CN,zh;q=0.9,en;q=0.8",
@@ -238,15 +239,27 @@ def main():
    except Exception as e: report["scripts"].append({"url":url,"error":repr(e)})
  except Exception as e: report["homepage"]={"error":repr(e)}
  params={"aoData":json.dumps(ao(0),ensure_ascii=False)}
- # Single bounded request using the exact HTTP endpoint/protocol shown by an independently published implementation.
- # Do not fan out or paginate until the first response has been inspected.
+ # Bounded protocol matrix based on the publicly documented GET crawler pattern:
+ # test HTTP/HTTPS and GET/POST-form once each; do not paginate until a valid aaData response is inspected.
+ browser_headers={
+  "Origin":"https://eid.csrc.gov.cn",
+  "Referer":HOME,
+  "Accept":"application/json, text/javascript, */*; q=0.01",
+  "X-Requested-With":"XMLHttpRequest",
+  "Sec-Fetch-Dest":"empty",
+  "Sec-Fetch-Mode":"cors",
+  "Sec-Fetch-Site":"same-origin",
+ }
  attempts=[
-  ("GET",API,{"params":params}),
+  ("GET_HTTP","GET",API_HTTP,{"params":params}),
+  ("GET_HTTPS","GET",API_HTTPS,{"params":params}),
+  ("POST_FORM_HTTP","POST",API_HTTP,{"data":params}),
+  ("POST_FORM_HTTPS","POST",API_HTTPS,{"data":params}),
  ]
  working=None
- for name,url,kwargs in attempts:
+ for name,method,url,kwargs in attempts:
   try:
-   r=s.request("GET" if name=="GET" else "POST",url,timeout=(12,30),**kwargs)
+   r=s.request(method,url,headers=browser_headers,timeout=(12,30),**kwargs)
    raw=r.content
    row={"name":name,"method":r.request.method,"status":r.status_code,"url":r.url,
     "headers":{k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server","Allow"] if r.headers.get(k)},
@@ -255,20 +268,20 @@ def main():
     body=r.json()
     row["json_keys"]=sorted(body.keys()) if isinstance(body,dict) else []
     if isinstance(body,dict) and "aaData" in body and r.status_code==200:
-     working=(name,body); row["record_count"]=len(body.get("aaData",[]))
+     working=(name,method,url,body); row["record_count"]=len(body.get("aaData",[]))
    except Exception: pass
    report["attempts"].append(row)
    if working: break
   except Exception as e: report["attempts"].append({"name":name,"error":repr(e)})
  if working:
-  method,first=working; start=0; total=None
+  method_name,method,working_url,first=working; start=0; total=None
   while True:
    if start==0: body=first; r=None
    else:
     try:
      page_params={"aoData":json.dumps(ao(start),ensure_ascii=False)}
-     kw={"params":page_params} if method=="GET" else {"data":page_params} if method=="POST_FORM" else {"json":page_params}
-     r=s.request("GET" if method=="GET" else "POST",API,timeout=(12,45),**kw)
+     kw={"params":page_params} if method=="GET" else {"data":page_params}
+     r=s.request(method,working_url,headers=browser_headers,timeout=(12,45),**kw)
      if r.status_code!=200: report["errors"].append({"offset":start,"status":r.status_code,"preview":r.text[:1000]}); break
      body=r.json()
     except Exception as e: report["errors"].append({"offset":start,"error":repr(e)}); break
@@ -277,12 +290,13 @@ def main():
    report["pages"].append({"offset":start,"record_count":len(batch),"iTotalRecords":body.get("iTotalRecords"),"iTotalDisplayRecords":body.get("iTotalDisplayRecords")})
    (OUT/f"page-{start//300+1:02d}.json").write_text(json.dumps(body,ensure_ascii=False,indent=2),encoding="utf-8")
    report["records"].extend(batch)
-   print(f"EID {method} offset={start} records={len(batch)} total={total}",flush=True)
+   print(f"EID {method_name} offset={start} records={len(batch)} total={total}",flush=True)
    if not batch or (total and len(report["records"])>=int(total)) or len(batch)<300: break
    start+=300; time.sleep(6)
-  report["working_method"]=method
+  report["working_method"]=method_name
+  report["working_url"]=working_url
  else:
-  report["errors"].append("No tested HTTP method returned expected JSON aaData; endpoint/schema remains unresolved.")
+  report["errors"].append("No tested HTTP/HTTPS GET/POST-form method returned expected JSON aaData; endpoint/schema remains unresolved.")
  report["record_count"]=len(report["records"])
  report["field_paths"]=sorted(walk(report["records"]))
  report["sample_records"]=report["records"][:3]
