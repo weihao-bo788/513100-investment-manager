@@ -16,6 +16,39 @@ HEADERS={
  "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0",
  "X-Requested-With":"XMLHttpRequest",
 }
+def probe_portal_routes(session, report):
+ """Probe only independently documented EID/legacy portal entry points; do not guess API routes."""
+ routes = [
+  "https://eid.csrc.gov.cn/",
+  "https://eid.csrc.gov.cn/fund/",
+  "https://eid.csrc.gov.cn/fund/disclose/index.html",
+  "http://eid.csrc.gov.cn/fund/disclose/index.html",
+  "https://fund.csrc.gov.cn/",
+ ]
+ report["portal_routes"] = []
+ for i, url in enumerate(routes, 1):
+  row = {"requested_url": url}
+  try:
+   r = session.get(url, timeout=(8, 15), allow_redirects=True)
+   raw = r.content
+   html = raw.decode("utf-8", "replace")
+   (OUT / f"portal-route-{i:02d}.html").write_bytes(raw)
+   title = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+   scripts = re.findall(r'<script[^>]+src=["\\']([^"\\']+)', html, re.I)
+   links = re.findall(r'<a[^>]+href=["\\']([^"\\']+)', html, re.I)
+   row.update({
+    "status": r.status_code, "final_url": r.url, "bytes": len(raw),
+    "headers": {k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server","Location"] if r.headers.get(k)},
+    "title": re.sub(r"\\s+", " ", title.group(1)).strip()[:200] if title else None,
+    "script_srcs": scripts[:30],
+    "relevant_links": [x for x in links if re.search(r"fund|disclose|nav|净值|公告|xbrl", x, re.I)][:50],
+    "sha256": hashlib.sha256(raw).hexdigest(),
+   })
+  except Exception as e:
+   row["error"] = repr(e)
+  report["portal_routes"].append(row)
+  print(f"EID portal route {i}/{len(routes)}: {row.get('status', row.get('error'))}", flush=True)
+
 def ao(start):
  return [
   {"name":"sEcho","value":"1"},{"name":"iColumns","value":"5"},{"name":"sColumns","value":""},
@@ -39,6 +72,7 @@ def main():
  s=requests.Session(); s.headers.update(HEADERS)
  report={"generated_at_utc":datetime.now(timezone.utc).isoformat(),"fund_code":"513100","read_only":True,
          "homepage":{},"scripts":[],"attempts":[],"pages":[],"records":[],"errors":[]}
+ probe_portal_routes(s, report)
  try:
   h=s.get(HOME,timeout=(12,30))
   raw=h.content; (OUT/"homepage.html").write_bytes(raw)
