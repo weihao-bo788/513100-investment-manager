@@ -16,8 +16,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install document parser
-        run: python -m pip install --disable-pip-version-check requests python-docx
+      - name: Install document parsers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y antiword
+          python -m pip install --disable-pip-version-check requests python-docx
       - name: Download exact official attachment and inspect
         run: python scripts/audit_csrc_taxonomy_attachment.py
       - name: Upload raw evidence and parsed report
