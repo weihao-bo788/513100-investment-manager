@@ -34,8 +34,8 @@ def probe_portal_routes(session, report):
    html = raw.decode("utf-8", "replace")
    (OUT / f"portal-route-{i:02d}.html").write_bytes(raw)
    title = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
-   scripts = re.findall(r'<script[^>]+src=["\\']([^"\\']+)', html, re.I)
-   links = re.findall(r'<a[^>]+href=["\\']([^"\\']+)', html, re.I)
+   scripts = re.findall(r"""<script[^>]+src=["']([^"']+)""", html, re.I)
+   links = re.findall(r"""<a[^>]+href=["']([^"']+)""", html, re.I)
    row.update({
     "status": r.status_code, "final_url": r.url, "bytes": len(raw),
     "headers": {k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server","Location"] if r.headers.get(k)},
