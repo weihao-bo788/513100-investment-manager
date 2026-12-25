@@ -65,3 +65,5 @@ raw=json.dumps(report,ensure_ascii=False,indent=2).encode()
 (OUT/"zip-entry-audit.json").write_bytes(raw)
 (OUT/"zip-entry-audit.sha256").write_text(hashlib.sha256(raw).hexdigest()+"  zip-entry-audit.json\\n")
 print("SUMMARY "+json.dumps({k:v for k,v in report.items() if k!="records"},ensure_ascii=False))
+
+# Re-run full read-only ZIP central-directory coverage audit.
