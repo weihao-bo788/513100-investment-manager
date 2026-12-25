@@ -728,3 +728,29 @@ Artifact 对应 workflow：<https://github.com/weihao-bo788/513100-investment-ma
 证据：
 - 官方净值查询页面：<https://www.gtfund.com/product/productlist/haiwai/513100/netvalue/index.html>
 - 页面解析出的 iframe 目标：<https://www.gtfund.com/webapps/products/products-yeji?fundcode=513100>
+
+
+## 2026-12-25 补充：官方“业绩—净值查询”iframe 二次追踪
+
+本轮继续追踪已确认的 iframe 目标：
+
+- 外层官方页面：<https://www.gtfund.com/product/productlist/haiwai/513100/netvalue/index.html>
+- iframe 目标：<https://www.gtfund.com/webapps/products/products-yeji?fundcode=513100>
+
+### 本轮实际核查
+
+1. 再次直接打开 iframe 目标，网页读取工具仍返回不可访问错误（ref `turn113436view0`）；没有取得 iframe HTML 正文。
+2. 再次打开外层官方净值查询页（ref `turn276063view0`），页面仍可见“业绩走势图”“净值查询”、时间段选择、起止日期及查询控件，并确认 iframe 是该查询模块承载页面。
+3. 针对精确路径 `products-yeji`、域名 `gtfund.com` 和基金代码 513100 检索公开索引，没有检索到可确认属于该 iframe 的 JS bundle、脚本引用、XHR/fetch 路由或 API 文档（检索结果 ref `turn907151search0`、`turn907151search1`、`turn907151search2` 等并未提供该 iframe 脚本/接口）。
+4. 不将搜索引擎未收录解释为资源不存在；也不猜测接口 URL 或请求参数。本轮没有发起未经证实的接口请求。
+
+### 结论
+
+- 外层页面和 iframe URL 均已由官方页面结构确认；iframe 本身在当前网页读取能力下仍不可访问。
+- 尚未取得 iframe 的静态资源引用、真实查询请求、NAV 响应数据或任何逐条发布/上传/修订时间字段。
+- 因此该入口目前只能标记为“已定位、技术访问受限”，不能标记为 NAV 数据已取得，更不能作为首次公开时间证据。
+- NAV 可用时间审计仍未通过；正式回测继续暂停。
+
+### 下一步
+
+当前公开网页读取能力无法执行 iframe 内查询控件或捕获浏览器 Network。继续纯网页搜索的预期边际收益较低。下一阶段应转为明确外部依赖：若用户可配合，在真实浏览器打开该官方页面并执行一次日期查询，捕获 iframe 的 Document/JS 与查询 XHR/fetch 请求；否则继续完善向国泰基金索取逐日 NAV 首次公开、上传、审核、更正和重发日志的字段规格。任何对外邮件仍须先交用户完整审阅并获得明确发送确认。
