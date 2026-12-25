@@ -25,7 +25,8 @@ def probe_portal_routes(session, report):
   "https://eid.csrc.gov.cn/fund/disclose/index.html",
   "https://eid.csrc.gov.cn/fund/subpage/public_net_value_subpage.html",
   "http://eid.csrc.gov.cn/fund/disclose/index.html",
-  "https://fund.csrc.gov.cn/",\n  "https://eid.csrc.gov.cn/fund/subpage/public_net_value_subpage.js?ver=1.0",
+  "https://fund.csrc.gov.cn/",
+  "https://eid.csrc.gov.cn/fund/subpage/public_net_value_subpage.js?ver=1.0",
  ]
  report["portal_routes"] = []
  for i, url in enumerate(routes, 1):
