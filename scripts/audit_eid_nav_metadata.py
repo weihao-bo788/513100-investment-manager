@@ -71,6 +71,41 @@ def probe_net_value_subpage(session, report):
    "has_datatables": "DataTable" in html or "dataTable" in html,
   })
   (OUT / "public_net_value_subpage.html.txt").write_text(html, encoding="utf-8")
+  # Inspect inline scripts and fetch external scripts referenced by the official subpage.
+  inline_scripts = re.findall(r"<script\\b[^>]*>(.*?)</script>", html, re.I | re.S)
+  (OUT / "public_net_value_inline_scripts.txt").write_text("\\n\\n/* INLINE SCRIPT */\\n".join(inline_scripts), encoding="utf-8")
+  external_scripts = re.findall(r"""<script[^>]+src=["']([^"']+)""", html, re.I)
+  result["inline_script_count"] = len(inline_scripts)
+  result["external_scripts"] = []
+  combined = html + "\\n" + "\\n".join(inline_scripts)
+  for i, src in enumerate(external_scripts[:20], 1):
+   script_url = urljoin(url, src)
+   script_row = {"url": script_url}
+   try:
+    sr = session.get(script_url, headers={"Referer": url}, timeout=(10, 20))
+    script_raw = sr.content
+    script_text = script_raw.decode("utf-8", "replace")
+    (OUT / f"nav-subpage-script-{i:02d}.js").write_bytes(script_raw)
+    script_row.update({"status": sr.status_code, "bytes": len(script_raw),
+     "sha256": hashlib.sha256(script_raw).hexdigest()})
+    combined += "\\n" + script_text
+   except Exception as script_error:
+    script_row["error"] = repr(script_error)
+   result["external_scripts"].append(script_row)
+  # Capture likely data endpoints, request methods, and date/code parameter names from source.
+  endpoint_patterns = [
+   r"""["']([^"']+\\.do(?:\\?[^"']*)?)["']""",
+   r"""url\\s*:\\s*["']([^"']+)["']""",
+   r"""(?:\\$\\.getJSON|\\$\\.get|\\$\\.post)\\s*\\(\\s*["']([^"']+)["']""",
+  ]
+  endpoints = set()
+  for pattern in endpoint_patterns:
+   endpoints.update(re.findall(pattern, combined, re.I))
+  result["endpoint_literals"] = sorted(endpoints)[:100]
+  result["request_method_hits"] = [combined[max(0,m.start()-250):m.start()+650]
+   for m in list(re.finditer(r"""(?:type|method)\\s*:\\s*["'](?:get|post)["']""", combined, re.I))[:20]]
+  result["date_and_fund_parameter_hits"] = [combined[max(0,m.start()-180):m.start()+420]
+   for m in list(re.finditer(r"fundCode|fundcode|startDate|endDate|valuationDate|fundType|publicNetValueFundType", combined, re.I))[:30]]
  except Exception as e:
   result["error"] = repr(e)
  report["net_value_subpage"] = result
