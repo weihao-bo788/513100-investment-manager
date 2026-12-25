@@ -193,6 +193,43 @@ def probe_eid_guide(session, report):
  report["disclosure_guide"] = row
  print(f"EID disclosure guide: {row.get('status', row.get('error'))}", flush=True)
 
+def probe_latest_fund_disclosures(session, report):
+ """Probe the exact latest-public-fund-disclosure JSON route referenced by the official EID portal homepage."""
+ url = "https://eid.csrc.gov.cn/fund/disclose/getNewReportGM.do"
+ row = {"url": url, "source": "official portal homepage JavaScript"}
+ try:
+  headers = {
+   "Accept": "application/json, text/javascript, */*; q=0.01",
+   "Referer": "https://eid.csrc.gov.cn/",
+   "X-Requested-With": "XMLHttpRequest",
+   "Sec-Fetch-Dest": "empty",
+   "Sec-Fetch-Mode": "cors",
+   "Sec-Fetch-Site": "same-origin",
+  }
+  r = session.get(url, headers=headers, timeout=(10, 30))
+  raw = r.content
+  (OUT / "getNewReportGM.json").write_bytes(raw)
+  row.update({
+   "status": r.status_code, "final_url": r.url, "bytes": len(raw),
+   "headers": {k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server"] if r.headers.get(k)},
+   "sha256": hashlib.sha256(raw).hexdigest(),
+   "body_preview": raw[:1200].decode("utf-8", "replace"),
+  })
+  if r.status_code == 200:
+   data = r.json()
+   items = data.get("newReportGMList", []) if isinstance(data, dict) else []
+   row["top_level_keys"] = sorted(data.keys()) if isinstance(data, dict) else []
+   row["record_count"] = len(items) if isinstance(items, list) else None
+   row["field_paths"] = sorted(walk(items))
+   row["timestamp_like_fields"] = [p for p in row["field_paths"] if any(t in p.lower() for t in ["time","date","upload","publish","disclos","create","update","audit","submit"])]
+   row["513100_matches"] = [x for x in items if "513100" in json.dumps(x, ensure_ascii=False) or "纳斯达克" in json.dumps(x, ensure_ascii=False)][:30]
+   row["nav_related_samples"] = [x for x in items if "净值日报" in json.dumps(x, ensure_ascii=False) or "净值" in json.dumps(x, ensure_ascii=False)][:10]
+   (OUT / "getNewReportGM-parsed.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+ except Exception as e:
+  row["error"] = repr(e)
+ report["latest_fund_disclosures"] = row
+ print(f"EID latest fund disclosures: {row.get('status', row.get('error'))}", flush=True)
+
 def ao(start):
  return [
   {"name":"sEcho","value":"1"},{"name":"iColumns","value":"5"},{"name":"sColumns","value":""},
@@ -220,6 +257,7 @@ def main():
  probe_net_value_subpage(s, report)
  probe_homepage_nav_json(s, report)
  probe_eid_guide(s, report)
+ probe_latest_fund_disclosures(s, report)
  try:
   h=s.get(HOME,timeout=(12,30))
   raw=h.content; (OUT/"homepage.html").write_bytes(raw)
