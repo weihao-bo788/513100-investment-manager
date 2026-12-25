@@ -5,12 +5,16 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from remotezip import RemoteZip
 
 OUT=Path("pcf-zip-entry-audit")
 OUT.mkdir(parents=True, exist_ok=True)
 API="https://api.github.com/repos/y1han/china_etf_pcf/releases"
 s=requests.Session()
+retry=Retry(total=5,connect=5,read=5,status=5,backoff_factor=1.5,status_forcelist=[429,500,502,503,504],allowed_methods=["GET","HEAD"],raise_on_status=False)
+s.mount("https://",HTTPAdapter(max_retries=retry))
 s.headers.update({"Accept":"application/vnd.github+json","User-Agent":"513100-PCF-zip-entry-audit/1.0"})
 releases=[]
 page=1
