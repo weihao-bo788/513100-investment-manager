@@ -35,7 +35,7 @@ def make_session():
 def parse_file(raw):
     txt = raw.decode("utf-8", errors="replace")
     out = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
-    if b"<SSEPortfolioCompositionFile" in raw or b"<SSEPortfolioCompositionFile" in raw.upper():
+    if b"<SSEPORTFOLIOCOMPOSITIONFILE" in raw.upper():
         out["format"] = "XML"
         for tag in ["FundInstrumentID","TradingDay","PreTradingDay","NAV","NAVperCU","RecordNum","RecordNumber"]:
             m = re.search(fr"<{tag}>(.*?)</{tag}>", txt, re.S | re.I)
@@ -95,6 +95,12 @@ def main():
                     row["anomaly"] = "XML_missing_FundInstrumentID"
                 if row.get("format") == "legacy_text" and not row.get("Fundid1"):
                     row["anomaly"] = "legacy_missing_Fundid1"
+                if not row.get("PreTradingDay"):
+                    row["anomaly"] = "missing_PreTradingDay"
+                try:
+                    float(row.get("NAV", ""))
+                except (TypeError, ValueError):
+                    row["anomaly"] = "missing_or_invalid_NAV"
             rows.append(row)
             done += 1
             if done % 100 == 0 or done == len(sessions):
@@ -109,7 +115,7 @@ def main():
         "other_http": sum(x.get("status") not in (200,404) for x in rows if "status" in x),
         "errors": sum("error" in x for x in rows),
         "trading_day_mismatch": sum(x.get("anomaly")=="TradingDay_mismatch" for x in rows),
-        "format_parse_anomalies": sum(x.get("anomaly") in ("XML_missing_FundInstrumentID","legacy_missing_Fundid1") for x in rows),
+        "format_parse_anomalies": sum(x.get("anomaly") and x.get("anomaly") != "TradingDay_mismatch" for x in rows),
         "xml": sum(x.get("format")=="XML" for x in rows),
         "legacy_text": sum(x.get("format")=="legacy_text" for x in rows),
     }
