@@ -76,3 +76,19 @@ EID 子页面提供的筛选项是基金代码及净值日期区间；页面/门
 - PCF 每日文件内容、版本、可用时间及关键字段通过相应审计；
 - 溢价计算分母严格使用交易时点之前最近一次已公开 NAV，另行计算的估算 NAV 需使用前一份已公布 NAV 和当时可得的隔夜指数/汇率信息；
 - 交易执行、停牌/申赎限制、涨跌幅、手续费、滑点及资金约束等假设明确并可复核。
+
+
+## 2026-12-25 补充：EID 原始审计附件复核
+
+已下载并检查 workflow artifact `csrc-eid-nav-metadata-audit`（ID 17835584255，SHA-256 `253d687b99517b1fa4b72bc4c0e14ad07e5c82db30c9592ff7f4a24280de1e9d`）。附件含完整 JSON 报告、EID 首页/净值子页面 HTML、门户脚本和请求响应样本。
+
+复核得到：
+- EID 公募基金入口与净值子页面均返回 HTTP 200；净值子页面存在基金代码及净值日期区间输入控件。
+- 子页面引用的核心查询脚本 `/fund/subpage/public_net_value_subpage.js?ver=1.0` 在本轮 HTTPS、附时间参数 HTTPS、HTTP 三种 GET 尝试均返回 HTTP 405；返回内容为拦截/错误 HTML，而非 JavaScript。
+- 首页 JSON 路径 `/fund/disclose/indexDailyReportData.json` 的探测也返回 HTTP 405；本轮记录数为 0，字段路径、时间戳字段均未取得。
+- 净值子页面响应头的 Last-Modified / ETag 属于当前静态 HTML 页面资源，不是历史 NAV 数据记录的时间戳，不能用作 NAV 发布证据。
+- 因核心查询脚本无法取得，现阶段还不能确认 EID 查询接口的真实请求方法、参数和可返回字段；不能简单将 HTTP 405 解释为后台无记录。
+
+因此，EID 入口确实存在，但这次自动化核查仍未取得 513100 的 NAV 记录或任何逐条发布时间字段。NAV 首次公开时间审计继续标记未通过。下一步应继续研究该官方页面实际运行时的脚本加载/请求方式，并平行检查国泰官方历史净值公告及其原始发布时间元数据；不可用净值日期或当前网页 Last-Modified 替代。
+
+Artifact 对应 workflow：<https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51754952134>
