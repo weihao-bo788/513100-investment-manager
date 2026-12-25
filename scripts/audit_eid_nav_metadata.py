@@ -7,8 +7,8 @@ import requests
 
 OUT=Path("eid-nav-metadata-audit")
 OUT.mkdir(exist_ok=True)
-API="http://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
-HOME="http://eid.csrc.gov.cn/fund/disclose/index.html"
+API="https://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
+HOME="https://eid.csrc.gov.cn/fund/disclose/index.html"
 HEADERS={
  "Accept":"application/json, text/javascript, */*; q=0.01",
  "Accept-Language":"zh-CN,zh;q=0.9,en;q=0.8",
@@ -46,7 +46,7 @@ def main():
  start=0; total=None
  while True:
   try:
-   r=s.get(API,params={"aoData":json.dumps(ao(),ensure_ascii=False)},headers={"Referer":HOME},timeout=45)
+   r=s.get(API,params={"aoData":json.dumps(ao(start),ensure_ascii=False)},headers={"Referer":HOME},timeout=45)
    raw=r.content
    row={"offset":start,"status":r.status_code,"url":r.url,"headers":{k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server"] if r.headers.get(k)},
         "bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest()}
