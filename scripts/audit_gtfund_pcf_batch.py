@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only concurrent audit of Cathay's historical 513100 PCF download endpoint.
+"""Read-only concurrent audit of Cathay's historical 513100 PCF download endpoint (page-confirmed primary-market code 513101).
 
 This scan is intentionally limited to exchange-calendar sessions and records raw files and response metadata; it does not infer historical first-publication times.
 """
@@ -14,7 +14,7 @@ import exchange_calendars as xc
 
 START = "2013-04-25"
 END = datetime.now(timezone.utc).date().isoformat()
-BASE = "https://m.gtfund.com/cochin/etf/download/513100/"
+BASE = "https://m.gtfund.com/cochin/etf/download/513101/"
 OUT = Path("gtfund-pcf-batch-audit")
 RAW = OUT / "raw"
 RAW.mkdir(parents=True, exist_ok=True)
