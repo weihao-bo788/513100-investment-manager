@@ -1,34 +1,32 @@
 #!/usr/bin/env python3
-"""Read-only probe of CSRC EID NAV disclosure records and upload metadata."""
-import json, time, hashlib
+"""Read-only audit of CSRC EID NAV disclosure endpoint and metadata schema."""
+import json, re, time, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urljoin
 import requests
 
-OUT=Path("eid-nav-metadata-audit")
-OUT.mkdir(exist_ok=True)
-URLS=[
- "https://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do",
- "http://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do",
-]
+OUT=Path("eid-nav-metadata-audit"); OUT.mkdir(exist_ok=True)
+HOME="https://eid.csrc.gov.cn/fund/disclose/index.html"
+API="https://eid.csrc.gov.cn/fund/disclose/getPublicFundJZInfoMore.do"
 HEADERS={
  "Accept":"application/json, text/javascript, */*; q=0.01",
  "Accept-Language":"zh-CN,zh;q=0.9,en;q=0.8",
- "Referer":"http://eid.csrc.gov.cn/fund/disclose/index.html",
+ "Referer":HOME,
  "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0",
  "X-Requested-With":"XMLHttpRequest",
 }
 def ao(start):
  return [
-  {"name":"sEcho","value":"1"},{"name":"iColumns","value":"5"},
-  {"name":"sColumns","value":""},{"name":"iDisplayStart","value":str(start)},
-  {"name":"iDisplayLength","value":"300"},{"name":"mDataProp_0","value":"fund1"},
-  {"name":"mDataProp_1","value":"fund1"},{"name":"mDataProp_2","value":"fund1"},
-  {"name":"mDataProp_3","value":"fund1"},{"name":"mDataProp_4","value":"valuationDate"},
-  {"name":"fundType","value":""},{"name":"fundCompanyShortName","value":""},
-  {"name":"fundCode","value":"513100"},{"name":"fundName","value":""},
-  {"name":"startDate","value":"2013-04-25"},{"name":"endDate","value":"2026-12-25"},
- ]
+  {"name":"sEcho","value":"1"},{"name":"iColumns","value":"5"},{"name":"sColumns","value":""},
+  {"name":"iDisplayStart","value":str(start)},{"name":"iDisplayLength","value":"300"},
+  {"name":"mDataProp_0","value":"fund1"},{"name":"mDataProp_1","value":"fund1"},
+  {"name":"mDataProp_2","value":"fund1"},{"name":"mDataProp_3","value":"fund1"},
+  {"name":"mDataProp_4","value":"valuationDate"},{"name":"fundType","value":""},
+  {"name":"fundCompanyShortName","value":""},{"name":"fundCode","value":"513100"},
+  {"name":"fundName","value":""},{"name":"startDate","value":"2013-04-25"},
+  {"name":"endDate","value":"2026-12-25"},
+]
 def walk(x,p="",out=None):
  if out is None: out=set()
  if isinstance(x,dict):
@@ -40,49 +38,77 @@ def walk(x,p="",out=None):
 def main():
  s=requests.Session(); s.headers.update(HEADERS)
  report={"generated_at_utc":datetime.now(timezone.utc).isoformat(),"fund_code":"513100","read_only":True,
-         "endpoints_tested":URLS,"pages":[],"records":[],"errors":[]}
- working_url=None
- # Try the source code's GET pattern over HTTPS first, keeping the original HTTP referer.
- for url in URLS:
-  try:
-   r=s.get(url,params={"aoData":json.dumps(ao(0),ensure_ascii=False)},timeout=(12,25),allow_redirects=True)
-   raw=r.content
-   attempt={"url":url,"final_url":r.url,"method":"GET","status":r.status_code,
-    "headers":{k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server","Allow"] if r.headers.get(k)},
-    "bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"body_preview":raw[:1000].decode("utf-8","replace")}
-   report.setdefault("attempts",[]).append(attempt)
-   if r.status_code==200:
-    try:
-     body=r.json()
-     if isinstance(body,dict) and "aaData" in body:
-      working_url=url; report["first_body"]=body; break
-    except Exception: pass
-  except Exception as e:
-   report.setdefault("attempts",[]).append({"url":url,"method":"GET","error":repr(e)})
- if working_url is None:
-  report["errors"].append("No tested endpoint returned the expected JSON aaData payload; no full-history crawl attempted.")
- else:
-  start=0; total=None
-  while True:
+         "homepage":{},"scripts":[],"attempts":[],"pages":[],"records":[],"errors":[]}
+ try:
+  h=s.get(HOME,timeout=(12,30))
+  raw=h.content; (OUT/"homepage.html").write_bytes(raw)
+  report["homepage"]={"status":h.status_code,"final_url":h.url,"bytes":len(raw),
+   "headers":{k:h.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server"] if h.headers.get(k)},
+   "sha256":hashlib.sha256(raw).hexdigest()}
+  html=raw.decode("utf-8","replace")
+  srcs=re.findall(r'<script[^>]+src=["\']([^"\']+)',html,re.I)
+  for i,src in enumerate(srcs[:20]):
+   url=urljoin(HOME,src)
    try:
-    r=s.get(working_url,params={"aoData":json.dumps(ao(start),ensure_ascii=False)},timeout=(12,45),allow_redirects=True)
-    raw=r.content
-    if r.status_code!=200: report["errors"].append({"offset":start,"status":r.status_code,"preview":raw[:1000].decode("utf-8","replace")}); break
-    body=r.json(); batch=body.get("aaData",[])
-    if total is None: total=body.get("iTotalDisplayRecords") or body.get("iTotalRecords")
-    report["pages"].append({"offset":start,"status":r.status_code,"bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"record_count":len(batch),"iTotalRecords":body.get("iTotalRecords"),"iTotalDisplayRecords":body.get("iTotalDisplayRecords"),"headers":{k:r.headers.get(k) for k in ["Date","Last-Modified","ETag"] if r.headers.get(k)}})
-    (OUT/f"page-{start//300+1:02d}.json").write_bytes(raw)
-    report["records"].extend(batch)
-    print(f"EID offset={start} page_records={len(batch)} total={total}",flush=True)
-    if not batch or (total and len(report["records"])>=int(total)) or len(batch)<300: break
-    start+=300; time.sleep(6)
-   except Exception as e: report["errors"].append({"offset":start,"error":repr(e)}); break
- report["working_url"]=working_url
-report["record_count"]=len(report["records"])
-report["field_paths"]=sorted(walk(report["records"]))
-report["sample_records"]=report["records"][:3]
-report["sample_upload_info_detail"]=next((x.get("uploadInfoDetail") for x in report["records"] if x.get("uploadInfoDetail") is not None),None)
-report["timestamp_like_fields"]=[p for p in report["field_paths"] if any(t in p.lower() for t in ["time","date","upload","publish","disclos","create","update","audit","submit"])]
-(OUT/"eid-report-full.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
-print(json.dumps({k:report.get(k) for k in ["attempts","working_url","pages","record_count","field_paths","timestamp_like_fields","sample_records","sample_upload_info_detail","errors"]},ensure_ascii=False,indent=2),flush=True)
+    sr=s.get(url,timeout=(10,20)); text=sr.text
+    (OUT/f"script-{i+1:02d}.js").write_text(text,encoding="utf-8")
+    hits=[]
+    for token in ["getPublicFundJZInfoMore","aoData","ajaxSetup"]:
+     pos=text.find(token)
+     if pos>=0: hits.append({"token":token,"snippet":text[max(0,pos-700):pos+1200]})
+    report["scripts"].append({"url":url,"status":sr.status_code,"bytes":len(sr.content),"sha256":hashlib.sha256(sr.content).hexdigest(),"hits":hits})
+   except Exception as e: report["scripts"].append({"url":url,"error":repr(e)})
+ except Exception as e: report["homepage"]={"error":repr(e)}
+ params={"aoData":json.dumps(ao(0),ensure_ascii=False)}
+ attempts=[
+  ("GET",API,{"params":params}),
+  ("POST_FORM",API,{"data":params}),
+  ("POST_JSON",API,{"json":params}),
+ ]
+ working=None
+ for name,url,kwargs in attempts:
+  try:
+   r=s.request("GET" if name=="GET" else "POST",url,timeout=(12,30),**kwargs)
+   raw=r.content
+   row={"name":name,"method":r.request.method,"status":r.status_code,"url":r.url,
+    "headers":{k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Server","Allow"] if r.headers.get(k)},
+    "bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"body_preview":raw[:1200].decode("utf-8","replace")}
+   try:
+    body=r.json()
+    row["json_keys"]=sorted(body.keys()) if isinstance(body,dict) else []
+    if isinstance(body,dict) and "aaData" in body and r.status_code==200:
+     working=(name,body); row["record_count"]=len(body.get("aaData",[]))
+   except Exception: pass
+   report["attempts"].append(row)
+   if working: break
+  except Exception as e: report["attempts"].append({"name":name,"error":repr(e)})
+ if working:
+  method,first=working; start=0; total=None
+  while True:
+   if start==0: body=first; r=None
+   else:
+    try:
+     kw={"params":params} if method=="GET" else {"data":params} if method=="POST_FORM" else {"json":params}
+     r=s.request("GET" if method=="GET" else "POST",API,timeout=(12,45),**kw)
+     if r.status_code!=200: report["errors"].append({"offset":start,"status":r.status_code,"preview":r.text[:1000]}); break
+     body=r.json()
+    except Exception as e: report["errors"].append({"offset":start,"error":repr(e)}); break
+   batch=body.get("aaData",[])
+   if total is None: total=body.get("iTotalDisplayRecords") or body.get("iTotalRecords")
+   report["pages"].append({"offset":start,"record_count":len(batch),"iTotalRecords":body.get("iTotalRecords"),"iTotalDisplayRecords":body.get("iTotalDisplayRecords")})
+   (OUT/f"page-{start//300+1:02d}.json").write_text(json.dumps(body,ensure_ascii=False,indent=2),encoding="utf-8")
+   report["records"].extend(batch)
+   print(f"EID {method} offset={start} records={len(batch)} total={total}",flush=True)
+   if not batch or (total and len(report["records"])>=int(total)) or len(batch)<300: break
+   start+=300; time.sleep(6)
+  report["working_method"]=method
+ else:
+  report["errors"].append("No tested HTTP method returned expected JSON aaData; endpoint/schema remains unresolved.")
+ report["record_count"]=len(report["records"])
+ report["field_paths"]=sorted(walk(report["records"]))
+ report["sample_records"]=report["records"][:3]
+ report["sample_upload_info_detail"]=next((x.get("uploadInfoDetail") for x in report["records"] if x.get("uploadInfoDetail") is not None),None)
+ report["timestamp_like_fields"]=[p for p in report["field_paths"] if any(t in p.lower() for t in ["time","date","upload","publish","disclos","create","update","audit","submit"])]
+ (OUT/"eid-report-full.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+ print(json.dumps({k:report.get(k) for k in ["homepage","scripts","attempts","working_method","pages","record_count","field_paths","timestamp_like_fields","sample_upload_info_detail","errors"]},ensure_ascii=False,indent=2),flush=True)
 if __name__=="__main__": main()
