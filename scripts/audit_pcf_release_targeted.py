@@ -56,3 +56,5 @@ for day in DATES:
 report={"generated_at_utc":datetime.now(timezone.utc).isoformat(),"read_only":True,"purpose":"Check whether daily public archive ZIPs contain 513100 XML and compare with Cathay official historical download","records":records}
 raw=json.dumps(report,ensure_ascii=False,indent=2).encode(); (OUT/"targeted-release-audit.json").write_bytes(raw); (OUT/"targeted-release-audit.sha256").write_text(sha(raw)+"  targeted-release-audit.json\n")
 print("SUMMARY "+json.dumps({"dates":DATES,"archive_files_found":sum(x.get("archive_pcf_status")=="found" for x in records),"byte_identical":sum(x.get("xml_byte_identical_to_gtfund") is True for x in records),"records_with_errors":sum("error" in x for x in records)},ensure_ascii=False))
+
+# Triggered read-only GitHub Actions execution after workflow registration.
