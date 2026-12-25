@@ -60,8 +60,9 @@ def inspect(item):
       if expected and digest!=expected: raise ValueError("Downloaded ZIP SHA-256 differs from GitHub asset digest")
       with zipfile.ZipFile(io.BytesIO(raw)) as zf:
         names=zf.namelist()
-      matches=[n for n in names if n.replace("\\","/").upper().endswith("SH/513100.SH.XML")]
-      if not matches: matches=[n for n in names if n.upper().endswith("513100.SH.XML")]
+      normalized=[n.replace("\\","/") for n in names]
+      matches=[n for n in normalized if n.upper().endswith(("SH/513100.SH.XML","SH/513100.XML"))]
+      if not matches: matches=[n for n in normalized if n.upper().endswith(("/513100.SH.XML","/513100.XML"))]
       row.update({"zip_entry_listing_ok":True,"zip_entry_count":len(names),
         "pcf_513100_xml_found":bool(matches),"matching_entries":matches,
         "zip_names_sha256":hashlib.sha256("\n".join(names).encode()).hexdigest()})
