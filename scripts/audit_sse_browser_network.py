@@ -41,7 +41,6 @@ async def main():
       except Exception as e: events["downloads"].append({"suggested_filename":download.suggested_filename,"error":str(e)[:500]})
     page.on("request",lambda req: asyncio.create_task(on_request(req)))
     page.on("response",lambda resp: asyncio.create_task(on_response(resp)))
-    page.on("download",lambda dl: asyncio.create_task(on_download(dl)))
     report={"url":URL,"captured_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"read_only":True,"actions":[],"notes":[]}
     try:
       await page.goto(URL,wait_until="domcontentloaded",timeout=60000)
@@ -73,19 +72,26 @@ async def main():
           target=i; break
       if target is not None:
         # Rebuild the same visible candidate list and click only the identified PCF download control.
-        loc=page.locator("a,button,[onclick]").filter(has_text=re.compile("申购赎回清单.*下载|下载.*申购赎回清单"))
+        await page.locator("a,button,[onclick]").evaluate_all("""els => {
+          const visible = e => { const r=e.getBoundingClientRect(), s=getComputedStyle(e); return r.width>0 && r.height>0 && s.visibility!=='hidden'; };
+          const e = els.find(e => visible(e) && (((e.innerText||e.textContent||'').includes('申购赎回清单') && (e.innerText||e.textContent||'').includes('下载')) || /sgDonload/i.test(e.getAttribute('onclick')||'')));
+          if (e) e.setAttribute('data-sse-audit-pcf-download','1');
+        }""")
+        loc=page.locator('[data-sse-audit-pcf-download="1"]')
         if await loc.count():
           try:
             async with page.expect_download(timeout=20000) as info:
               await loc.first.click(timeout=10000)
             dl=await info.value
-            await on_download(dl)
+            path=body_dir/f"download-{len(events['downloads'])+1:02d}.bin"
+            await dl.save_as(path)
+            data=path.read_bytes()
+            events["downloads"].append({"suggested_filename":dl.suggested_filename,"file":f"bodies/{path.name}","bytes":len(data),"sha256":digest(data),"failure":await dl.failure()})
             report["actions"].append({"action":"click_pcf_download","result":"download_event"})
           except Exception as e:
             report["actions"].append({"action":"click_pcf_download","result":"clicked_or_wait_failed","detail":str(e)[:500]})
         else:
-          # If text locator cannot resolve, use the original DOM index only when still matching PCF text.
-          report["actions"].append({"action":"click_pcf_download","result":"candidate_found_but_safe_text_locator_not_resolved"})
+          report["actions"].append({"action":"click_pcf_download","result":"candidate_found_but_safe_locator_not_resolved"})
       else:
         report["actions"].append({"action":"click_pcf_download","result":"no_unambiguous_pcf_download_control_found"})
       await page.wait_for_timeout(5000)
