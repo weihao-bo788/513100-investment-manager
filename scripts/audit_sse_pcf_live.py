@@ -18,8 +18,11 @@ try:
     (OUT/"pcf-info-response.txt").write_bytes(body)
     row={"kind":"pcf_info","url":r.url,"status":r.status_code,"content_type":r.headers.get("Content-Type"),"date":r.headers.get("Date"),"last_modified":r.headers.get("Last-Modified"),"etag":r.headers.get("ETag"),"bytes":len(body),"sha256":hashlib.sha256(body).hexdigest(),"body_prefix":r.text[:1200]}
     report["requests"].append(row); r.raise_for_status()
-    m=re.search(r"(?:sseAuditCallback|[\\w$.]+)\\s*\\((.*)\\)\\s*;?\\s*$",r.text,re.S)
-    payload=json.loads(m.group(1)) if m else json.loads(r.text)
+    prefix="sseAuditCallback("
+    if r.text.startswith(prefix) and r.text.rstrip().endswith(")"):
+        payload=json.loads(r.text[r.text.find("(")+1:r.text.rfind(")")])
+    else:
+        payload=json.loads(r.text)
     report["info_payload"]=payload
     results=payload.get("result") if isinstance(payload,dict) else None
     if isinstance(results,list) and results:
