@@ -781,3 +781,32 @@ Artifact 对应 workflow：<https://github.com/weihao-bo788/513100-investment-ma
 当前工具不能替代真实浏览器的交互式 Network 捕获。本轮不要求用户立即操作；如后续必须依赖浏览器捕获，会提供最少步骤。任何对外邮件仍须先交用户完整审阅并获得明确发送确认。
 
 **审计状态不变：** NAV 首次公开时间仍未通过；正式回测继续暂停。
+
+
+## 2026-12-25 补充：官方“业绩—净值查询”iframe 静态资源检索复核
+
+本轮继续针对已由外层官方页面确认的 iframe 地址进行定向检索和直接访问：
+
+- 外层页面：<https://www.gtfund.com/product/productlist/haiwai/513100/netvalue/index.html>
+- iframe：<https://www.gtfund.com/webapps/products/products-yeji?fundcode=513100>
+
+### 本轮实际结果
+
+1. 再次直接打开 iframe 完整 URL（包含 fundcode=513100），当前网页读取工具仍返回不可访问错误（ref `turn670289view0`）；没有取得 HTML 响应正文、响应头或脚本引用。
+2. 外层页面本轮可再次读取（ref `turn670289view1`），仍显示“业绩走势图”“净值查询”、时间段选择、起始日期、终止日期和查询控件，并明确存在 iframe 链接。
+3. 对 `site:gtfund.com/webapps/products/products-yeji`、精确字符串 `products-yeji`、基金代码 513100 与 JS 关键词进行公开索引检索，没有获得可验证的 iframe JS 文件 URL、控制器脚本、XHR/fetch 请求路由或 API 文档（本轮搜索结果 ref `turn723598search0` 至 `turn723598search6` 未提供该 iframe 的脚本/接口证据）。
+4. 本轮未取得 iframe 原始 HTML，因此无法从 HTML 中解析 script src；也无法确认 iframe 是否由内联脚本、动态加载资源或其他机制发起数据请求。
+5. 没有猜测静态文件名或 API 路由，没有对未经证实的端点发起请求。
+
+### 审计判断
+
+- 外层官方净值查询 UI 与 iframe URL 仍然得到确认；iframe 的技术访问限制持续存在。
+- 本轮没有新增 NAV 数值、查询响应、首次公开时间、上传时间、审核时间、入库时间、修订/重发时间或版本记录。
+- 搜索引擎未索引到脚本，不代表脚本或接口不存在；读取工具无法打开 iframe，也不代表官方服务端没有数据。
+- 当前已达到纯公开网页索引检索的边际收益较低阶段。要进一步识别真实请求，需真实浏览器加载 iframe 并在 Network 中捕获 Document、JS 和查询 XHR/fetch；或者由国泰基金提供后台日志/数据导出。
+
+### 下一步与门槛
+
+下一步优先准备最小化浏览器捕获步骤（仅需在官方页面执行一次净值日期查询并保存相关 Network 请求/响应），同时整理向国泰基金索取逐日首次公开、上传、审核、更正和重发日志的正式字段清单。当前不需要用户立即操作，待自动化可做的公开核查完成后再请求配合。
+
+**状态不变：** NAV 首次公开时间审计未通过；不得启动正式回测。即使取得该 iframe 的历史 NAV 日期和值，也必须单独核验时间字段及其语义，不能把净值日期当作首次公开时间。
