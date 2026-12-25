@@ -1,4 +1,5 @@
 name: CSRC EID NAV disclosure metadata audit (read-only)
+# Re-trigger audit after correcting the Python route-list syntax.
 
 on:
   workflow_dispatch:
