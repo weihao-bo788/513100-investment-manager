@@ -2774,3 +2774,24 @@ HTML直接确认净值查询页面包含：
 ### 76.3 阶段结论
 
 **已确认官方EID净值查询页面的真实筛选字段和前端业务脚本路径；尚未取得业务脚本，未确认真实查询接口、请求方法、分页结构或历史净值记录。** 不将首页候选接口当作已确认接口。NAV首次公开时间仍无可用证据，正式回测继续暂停。
+
+
+### 72.8 官方净值查询子页面HTML成功取得，表单结构已确认（2026-12-25）
+
+更新后的只读审计运行：[GitHub Actions 51753902670](https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51753902670)，状态 `completed / success`；Artifact ID `17835931728`。与前一轮直接请求返回405不同，本轮对官方子页面取得HTTP 200，成功保存原始HTML（3,160字节）。
+
+子页面 `/fund/subpage/public_net_value_subpage.html` 已确认：
+- 基金管理人简称输入：`fundCompanyShortName`；
+- 基金代码输入：`fund_code`；
+- 基金简称输入：`fund_name`；
+- 基金类型下拉：`fund_type`；
+- 日期范围：`startDate`、`endDate`；
+- 查询按钮调用页面函数 `search()`；
+- 结果表格ID：`show_table_content`；
+- 页面明确加载业务脚本：`/fund/subpage/public_net_value_subpage.js?ver=1.0`。
+
+这确认EID净值信息页具备按基金代码和日期范围筛选的UI，且与首页旧爬虫假设的接口参数不同。该HTML本身没有公开具体查询API、请求方法、分页参数或记录字段；这些需要从业务JS真实代码中确认。
+
+业务JS本轮请求返回HTTP 405（2,657字节Tengine拦截页），尚未取得。首页的 `indexDailyReportData.json` 也返回HTTP 405，不能据此推断历史数据不存在。此次报告中对HTML内接口字符串的辅助正则解析报错，故不引用其endpoint_literals结果；原始HTML已保存，可复核。
+
+**结论：EID官方净值查询UI的基金代码/日期筛选字段已经确认，但实际查询API及时间戳字段仍未确认。下一小阶段仅针对官方页面实际引用的业务JS，尝试符合浏览器脚本请求特征的只读获取；在取得脚本之前不再猜测API。**
