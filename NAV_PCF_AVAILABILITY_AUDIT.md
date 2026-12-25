@@ -2667,3 +2667,27 @@ F10 API及JS序列均只提供历史估值日期和数值，没有逐条公告/�
 5. 假期及暂停申购赎回日的T-2映射需按基金实际申购开放日历处理，不能仅用普通上交所交易日历机械回填。
 
 **结论：T-2字段的法律/业务定义已经从2013年原始招募说明书确认。字段解释风险明显收窄，但逐日PCF盘前实际可用时间和节假日开放日历仍待审计。**
+
+
+### 72.6 改从官方EID门户入口取证：页面已可访问，发现现行前端资源（2026-12-25）
+
+本轮新增了独立入口探测，运行：[GitHub Actions 51753311153](https://github.com/weihao-bo788/513100-investment-manager/actions/runs/51753311153)，状态 `completed / success`；Artifact ID `17835482197`。没有继续猜测新API，而是只探测证监会官方公开文件明确指向的EID域名、基金栏目和旧基金披露域名。
+
+结果：
+- `https://eid.csrc.gov.cn/fund/disclose/index.html`：HTTP 200，返回10179字节官方“公募基金-资本市场统一信息披露平台”HTML。
+- 同一页面响应包含 `Last-Modified: Wed, 09 Dec 2026 01:39:50 GMT` 和弱ETag `W/"10179-1796780390000"`。这只描述当前页面HTML资源的修改/缓存验证信息，不是任何基金净值公告的历史公开时间。
+- 页面明确加载官方脚本 `/fund/js_new/index.js?ver=0.3`、jQuery、DataTables等前端资源；该JS已成功保存到Artifact。
+- HTTPS与HTTP的基金披露页面都返回相同HTML；`/fund/`根目录仅返回191字节页面；域名根路径偶发超时；旧域名 `fund.csrc.gov.cn` 当前DNS解析失败。
+- 旧接口 `getPublicFundJZInfoMore.do` 仍然GET、POST表单、POST JSON全部HTTP 405。
+
+### 72.6.1 前端脚本中发现的真实页面路由线索
+
+官方 `index.js?ver=0.3` 确认首页通过动态子页面加载净值信息：
+- `/fund/subpage/public_net_value_subpage.html`
+- 另有基金代码校验路由 `/fund/disclose/validate_fund.do`；
+- 基金详情链接路由 `/fund/disclose/fund_detail.do?fundId=...`；
+- 公告实例查看路由 `/fund/disclose/instance_html_view.do?instanceid=...`。
+
+上述均是页面脚本中实际出现的路由，不代表已经确认净值查询数据API。下一小阶段应先只读获取 `public_net_value_subpage.html`，再检查其实际加载脚本、表单字段和DataTables请求配置；只有从官方页面代码中发现真实请求URL和参数后，才进行513100单只基金查询，不再复用旧爬虫推测的接口参数。
+
+**本阶段结论：EID官方门户不是完全不可访问；之前失败的是旧接口假设和部分网络路径。现在已成功拿到现行官方入口及首页脚本，下一步有了可复现的真实页面调查路径。逐日NAV披露时间仍未取得，正式回测继续暂停。**
