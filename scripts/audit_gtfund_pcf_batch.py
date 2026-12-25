@@ -12,7 +12,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 import exchange_calendars as xc
 
-START = "2013-05-15"
+START = "2013-04-25"
 END = datetime.now(timezone.utc).date().isoformat()
 BASE = "https://m.gtfund.com/cochin/etf/download/513100/"
 OUT = Path("gtfund-pcf-batch-audit")
