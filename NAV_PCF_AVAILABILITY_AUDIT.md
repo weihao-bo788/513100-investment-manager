@@ -1566,3 +1566,59 @@ Tushare还公开列出`etf_sh_cons`（ETF每日持仓组合/沪市PCF成分明�
 - 本轮缩小了上交所新版详情页的功能边界：已发现的前端PCF查询/下载路径未显示历史日期参数。
 - 未获得PCF历史逐日首次公开/可用时间，也未解决NAV首次公开时间缺口。
 - 仍不满足正式回测启动条件；不得把当前页面查询时间、PCF文件生成时间或第三方归档时间当作历史盘前可用时间。
+
+
+## 50. 2026-12-25 上交所公开PCF下载GET接口三次重试实测
+
+### 50.1 修复版Workflow与Artifact验收
+
+- Workflow Run：`51712913670`，事件`workflow_dispatch`，状态`completed / success`，运行时间UTC `2026-12-25T02:55:10Z`。
+- Head SHA：`2dd0cc481a7c67a3af489cd6e839d42f15032952`，与修复JSONP解析逻辑的提交一致。
+- Job ID：`159861376197`；“Verify current 513100 PCF GET endpoints (read-only)”步骤成功。
+- Artifact ID：`17820216885`，名称`sse-etf-page-js-audit`，300,042 bytes。
+- Artifact ZIP SHA-256：`32b6bf11e49fb4fc6181fb6c32aa2bdc4b65498cf07658e09b51426802a6c3fd`，与GitHub Artifact API digest及下载后实测一致。
+- 内部文件：`sse-pcf-live-audit/audit-report.json`、`pcf-info-response.txt`、三份独立下载尝试原始响应及最终响应副本；审计报告标记`read_only=true`。
+
+### 50.2 基本信息GET接口已成功解析
+
+上交所基本信息接口HTTP 200，Content-Type为`application/json;charset=UTF-8`，返回JSONP回调`sseAuditCallback(...)`。修复后的解析逻辑成功提取字段：
+
+- `TRADE_CODE`：513100；`FUND_NAME`：纳斯达克100交易型开放式指数证券投资基金；基金管理人为国泰基金管理有限公司。
+- `TRADING_DAY`：20261225；`PRE_TRADING_DAY`：20261223。
+- `NAV`：￥1.8610；`NAVPERCU`：￥930491.35。
+- `ETF_TYPE`：44；`FILE_ID`：1547846；`RECORD_NUM`：101。
+- `CREATION_REDEMPTION`字段返回“不允许申购/赎回”。这是本次接口响应中的状态字段，不能单凭本次快照推断其他交易日或其他申赎渠道状态。
+
+基本信息响应Date为`Fri, 25 Dec 2026 02:56:16 GMT`；无Last-Modified及ETag。该Date是本次HTTP响应时间，不是历史PCF发布时间。
+
+### 50.3 下载接口三次真实GET重试均返回业务错误
+
+使用基本信息接口真实返回的`ETF_TYPE=44`，按已确认的公开下载路径GET：
+
+`https://query.sse.com.cn/etfDownload/downloadETF2Bulletin.do?etfType=44`
+
+三次尝试（间隔约5秒）结果：
+
+| 尝试 | HTTP状态 | Content-Type | 响应字节 | 响应内容 |
+|---|---:|---|---:|---|
+| 1 | 200 | application/json;charset=UTF-8 | 105 | success=false；系统繁忙...；ExceptionInterceptor |
+| 2 | 200 | application/json;charset=UTF-8 | 105 | success=false；系统繁忙...；ExceptionInterceptor |
+| 3 | 200 | application/json;charset=UTF-8 | 105 | success=false；系统繁忙...；ExceptionInterceptor |
+
+三次响应SHA-256完全相同：`1764f7597794aa433ac04699cf37d8f291f47876aae91d045694e26c86c63978`。三份原始响应文件均已保存并逐一检查。响应没有Content-Disposition、Last-Modified或ETag，也不是XML/ZIP文件；没有可解析的PCF内容或CreationDate/CreationTime字段。下载响应Date分别为`02:56:16 GMT`、`02:56:22 GMT`、`02:56:27 GMT`，只代表本轮请求响应时间。
+
+### 50.4 证据解释与限制
+
+1. JSONP解析修复有效；本次确实执行并保存了三次下载响应，不再存在前一轮“解析提前失败、重试未执行”的问题。
+2. 可以确认：在本次测试环境、请求路径和参数下，公开GET下载端点连续三次返回HTTP 200的业务错误体“系统繁忙”，没有成功取得PCF文件。HTTP 200不能被误读为PCF下载成功。
+3. 该结果不证明历史PCF不存在，也不证明上交所没有其他历史档案、授权接口、证通云盘渠道或需特定运行环境/请求上下文的下载方式。尚未进行浏览器Network真实点击捕获，也没有对其他参数进行猜测式试探。
+4. 本次基本信息接口的`FILE_ID`虽有返回，但下载按钮已审计的前端调用仍只拼接`etfType`；本轮没有证据证明`FILE_ID`可作为历史文件ID或可用于下载历史PCF，不能擅自拼接。
+5. 任何本次HTTP Date均不得用作历史首次公开时间；当前仍没有逐日PCF盘前首次可用时间戳。
+
+### 50.5 下一步及回测状态
+
+- 若继续追查，优先在浏览器中打开513100官方详情页，实际点击“申购赎回清单下载”，保存Network中的请求URL、方法、请求头、响应头和响应体；以浏览器真实请求与本轮GET做差异比较，不猜测历史参数。
+- 同步向上交所/国泰基金申请少量样本日的PCF发布、首次可下载/分发时间和版本替换记录；若可提供，需区分文件生成时间、传送时间和公众首次可用时间。
+- NAV逐日首次公开时间缺口仍未解决；PCF历史盘前首次可用时间也未解决。历史NAV数值/日期完整性及PCF文件内容一致性审计，不能替代时间可用性审计。
+
+**结论：本次公开GET下载路径三次重试均未成功返回PCF；没有新增历史时间证据。正式回测仍不满足启动条件，继续暂缓。**
