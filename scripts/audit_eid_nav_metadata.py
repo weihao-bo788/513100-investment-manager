@@ -160,6 +160,36 @@ def probe_homepage_nav_json(session, report):
  report["homepage_nav_json"] = row
  print(f"EID homepage NAV JSON: {row.get('status', row.get('error'))}", flush=True)
 
+def probe_eid_guide(session, report):
+ """Download the official disclosure-operator guide using the exact route in index.js."""
+ url = "https://eid.csrc.gov.cn/fund/disclose/download_guide_file.do"
+ row = {"url": url}
+ try:
+  headers = {
+   "Referer": HOME,
+   "Accept": "*/*",
+   "X-Requested-With": "XMLHttpRequest",
+  }
+  r = session.get(url, headers=headers, timeout=(10, 30))
+  raw = r.content
+  row.update({
+   "status": r.status_code, "final_url": r.url, "bytes": len(raw),
+   "headers": {k:r.headers.get(k) for k in ["Date","Last-Modified","ETag","Content-Type","Content-Disposition","Server"] if r.headers.get(k)},
+   "sha256": hashlib.sha256(raw).hexdigest(),
+   "body_preview": raw[:400].decode("utf-8", "replace") if len(raw) < 5000 else None,
+  })
+  if r.status_code == 200 and len(raw) > 1000:
+   suffix = ".bin"
+   ct = (r.headers.get("Content-Type") or "").lower()
+   if "pdf" in ct: suffix = ".pdf"
+   elif "zip" in ct or "officedocument" in ct: suffix = ".zip"
+   elif "html" in ct: suffix = ".html"
+   (OUT / ("eid-disclosure-guide" + suffix)).write_bytes(raw)
+ except Exception as e:
+  row["error"] = repr(e)
+ report["disclosure_guide"] = row
+ print(f"EID disclosure guide: {row.get('status', row.get('error'))}", flush=True)
+
 def ao(start):
  return [
   {"name":"sEcho","value":"1"},{"name":"iColumns","value":"5"},{"name":"sColumns","value":""},
@@ -186,6 +216,7 @@ def main():
  probe_portal_routes(s, report)
  probe_net_value_subpage(s, report)
  probe_homepage_nav_json(s, report)
+ probe_eid_guide(s, report)
  try:
   h=s.get(HOME,timeout=(12,30))
   raw=h.content; (OUT/"homepage.html").write_bytes(raw)
