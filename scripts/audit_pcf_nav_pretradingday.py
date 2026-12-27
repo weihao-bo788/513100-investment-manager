@@ -113,8 +113,8 @@ def weekday_closures(start, end, sessions):
         cur += timedelta(days=1)
     return out
 
-def long_ashare_breaks(session_dates):
-    breaks, flags = [], defaultdict(set)
+def ashare_breaks(session_dates):
+    holiday_breaks, long_breaks, flags = [], [], defaultdict(set)
     parsed = [date.fromisoformat(x) for x in session_dates]
     for i in range(len(parsed)-1):
         prev_d, next_d = parsed[i], parsed[i+1]
@@ -127,16 +127,21 @@ def long_ashare_breaks(session_dates):
         if not closed: continue
         pre = session_dates[max(0,i-2):i+1]
         post = session_dates[i+1:min(len(session_dates),i+4)]
-        breaks.append({
+        item = {
             "last_session_before": prev_d.isoformat(), "first_session_after": next_d.isoformat(),
             "closed_from": (prev_d+timedelta(days=1)).isoformat(),
             "closed_through": (next_d-timedelta(days=1)).isoformat(),
-            "closed_weekdays": ";".join(closed), "calendar_gap_days": (next_d-prev_d).days,
+            "closed_weekdays": ";".join(closed), "closed_weekday_count": len(closed),
+            "calendar_gap_days": (next_d-prev_d).days,
             "pcf_sessions_before": ";".join(pre), "pcf_sessions_after": ";".join(post),
-        })
-        for d in pre: flags[d].add("ASHARE_LONG_HOLIDAY_PRE")
-        for d in post: flags[d].add("ASHARE_LONG_HOLIDAY_POST")
-    return breaks, flags
+        }
+        holiday_breaks.append(item)
+        # Define a long A-share holiday as at least three closed weekdays.
+        if len(closed) >= 3:
+            long_breaks.append(item)
+            for d in pre: flags[d].add("ASHARE_LONG_HOLIDAY_PRE")
+            for d in post: flags[d].add("ASHARE_LONG_HOLIDAY_POST")
+    return holiday_breaks, long_breaks, flags
 
 def write_csv(path, rows, fields):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -184,7 +189,7 @@ def main():
     xnys_dates = [s.strftime("%Y-%m-%d") for s in xnys.sessions_in_range(start_cal,end_cal)]
     xshg_set, xnys_set = set(xshg_dates), set(xnys_dates)
     xshg_idx = {d:i for i,d in enumerate(xshg_dates)}
-    long_breaks, long_flags = long_ashare_breaks(xshg_dates)
+    holiday_breaks, long_breaks, long_flags = ashare_breaks(xshg_dates)
     dates_by_value = defaultdict(list)
     for d,v in nav_by_date.items(): dates_by_value[v].append(d)
     for v in dates_by_value: dates_by_value[v].sort()
@@ -248,15 +253,23 @@ def main():
     ashare_rows = [r for r in comparison if r["ashare_weekday_closures"]]
     pre_holiday = [r for r in comparison if "ASHARE_LONG_HOLIDAY_PRE" in r["exception_flags"]]
     post_holiday = [r for r in comparison if "ASHARE_LONG_HOLIDAY_POST" in r["exception_flags"]]
+    lag3_rows = [r for r in comparison if r["pretradingday_session_lag"] == 3]
+    lag3_us_rows = [r for r in lag3_rows if r["us_market_weekday_closures"]]
+    lag3_ashare_rows = [r for r in lag3_rows if r["ashare_weekday_closures"]]
+    lag3_both_rows = [r for r in lag3_rows if r["us_market_weekday_closures"] and r["ashare_weekday_closures"]]
+    unverifiable_rows = [r for r in comparison if "NAV_HISTORY_MISSING_FOR_PRETRADINGDAY" in r["exception_flags"]]
     exceptions = [r for r in comparison if r["is_exception"]]
     OUT.mkdir(parents=True, exist_ok=True)
     fields = list(comparison[0].keys())
     write_csv(OUT/"pcf_nav_comparison_all_3312.csv",comparison,fields)
     write_csv(OUT/"pcf_nav_exceptions.csv",exceptions,fields)
     write_csv(OUT/"nav_history_snapshot_used.csv",nav_rows,["nav_valuation_date","nav","source_trading_date","quality_status"])
-    write_csv(OUT/"ashare_long_holiday_windows.csv",long_breaks,[
-        "last_session_before","first_session_after","closed_from","closed_through","closed_weekdays",
-        "calendar_gap_days","pcf_sessions_before","pcf_sessions_after"])
+    holiday_fields = ["last_session_before","first_session_after","closed_from","closed_through","closed_weekdays",
+        "closed_weekday_count","calendar_gap_days","pcf_sessions_before","pcf_sessions_after"]
+    write_csv(OUT/"ashare_holiday_windows.csv",holiday_breaks,holiday_fields)
+    write_csv(OUT/"ashare_long_holiday_windows.csv",long_breaks,holiday_fields)
+    write_csv(OUT/"pcf_nav_lag_exceptions.csv",lag3_rows,fields)
+    write_csv(OUT/"pcf_nav_unverifiable.csv",unverifiable_rows,fields)
     counts = {
         "pcf_archive_raw_files":len(pcf_names),"pcf_index_rows":len(index_rows),
         "pcf_parse_ok":len(parsed),"pcf_parse_failures":len(comparison)-len(parsed),
@@ -271,7 +284,11 @@ def main():
         "pretradingday_session_lag_distribution":dict(sorted(lag_dist.items(),key=lambda x:int(x[0]))),
         "calendar_day_lag_distribution":dict(sorted(cal_dist.items(),key=lambda x:int(x[0]))),
         "us_market_weekday_closure_rows":len(us_rows),"ashare_weekday_closure_rows":len(ashare_rows),
+        "ashare_holiday_window_count":len(holiday_breaks),"ashare_long_holiday_window_count":len(long_breaks),
         "ashare_long_holiday_pre_rows":len(pre_holiday),"ashare_long_holiday_post_rows":len(post_holiday),
+        "three_ashare_session_lag_rows":len(lag3_rows),"three_session_lag_with_us_weekday_closure":len(lag3_us_rows),
+        "three_session_lag_with_ashare_weekday_closure":len(lag3_ashare_rows),
+        "three_session_lag_with_both_closures":len(lag3_both_rows),
         "nav_mismatch_rows":len(mismatch),"exception_rows_including_calendar_context":len(exceptions),
         "first_pcf_trading_day":first_day,"last_pcf_trading_day":last_day,
     }
@@ -318,12 +335,19 @@ def main():
         md_table(["类别","PCF 数量"],[
             ["区间内有 A 股工作日休市",str(len(ashare_rows))],
             ["区间内有美股工作日休市（XNYS）",str(len(us_rows))],
+            ["A 股节假日休市窗口（跨周末且含工作日休市）",str(len(holiday_breaks))],
+            ["其中：至少 3 个工作日休市的 A 股长假窗口",str(len(long_breaks))],
             ["A 股长假前 3 个交易日范围",str(len(pre_holiday))],
             ["A 股长假后 3 个交易日范围",str(len(post_holiday))],
         ]),"",
-        "### A 股长假窗口及前后 PCF 交易日","",
+        "### A 股长假窗口及前后 PCF 交易日（至少 3 个工作日休市）","",
         md_table(["休市前最后交易日","恢复后首个交易日","工作日休市日期","长假前 PCF 日期","长假后 PCF 日期"],[
             [x["last_session_before"],x["first_session_after"],x["closed_weekdays"],x["pcf_sessions_before"],x["pcf_sessions_after"]] for x in long_breaks]),"",
+        "全部节假日休市窗口（含 1—2 个工作日的短假）另见 ashare_holiday_windows.csv。","",
+        "### PreTradingDay 相对 TradingDay 滞后 3 个 A 股交易日的 80 个样本","",
+        f"80 个样本中，{len(lag3_us_rows)} 个同时处于美股工作日休市窗口，{len(lag3_ashare_rows)} 个同时包含 A 股工作日休市，{len(lag3_both_rows)} 个两类休市重叠。全部逐日记录见 pcf_nav_lag_exceptions.csv。","",
+        md_table(["TradingDay","PreTradingDay","自然日差","美股休市日","A 股休市日"],[
+            [r["trading_day"],r["pre_trading_day"],r["calendar_day_lag"],r["us_market_weekday_closures"],r["ashare_weekday_closures"]] for r in lag3_rows]),"",
         "### 有美股工作日休市的 PCF 日期","",
         md_table(["PCF TradingDay","PreTradingDay","美股休市工作日","NAV 是否与前一 NAV 日期相同"],[
             [r["trading_day"],r["pre_trading_day"],r["us_market_weekday_closures"],str(r["nav_unchanged_vs_previous_nav_date"])] for r in us_rows]),"",
@@ -343,8 +367,8 @@ def main():
         report.append(f"- 在 {len(comparable)} 份有对应日期 NAV 的可比 PCF 中，PCF NAV 与 PreTradingDay 当日历史单位净值全部一致；可比样本一致率为 100%。")
     report += [
         f"- 另有 {len(missing)} 份 PCF 因 PreTradingDay 对应历史 NAV 缺失而无法判断，不计入一致率分母。",
-        "- 交易日间隔与自然日间隔分开统计；周末/法定假期会拉长自然日差，但不一定改变 A 股交易日间隔。",
-        "- 美股工作日休市与 A 股长假窗口单独列示。它们是日期环境标记；NAV 取值规则仍需国泰正式解释。",
+        "- 交易日间隔与自然日间隔分开统计。3 个 A 股交易日滞后的样本均与美股工作日休市窗口重合；其中部分还叠加 A 股节假日休市。该相关性不等于已证明国泰的业务因果规则。",
+        "- A 股节假日窗口与至少 3 个工作日休市的长假分开列示；长假前后 PCF 样本单独标记。美股休市日也逐条列出。NAV 取值规则仍需国泰正式解释。",
         "- 本次只检验 NAV 数值是否对应 PreTradingDay，不验证 NAV 首次公开时间，也不证明 PCF 历史版本未被替换。",
         "- NAV 序列来自项目既有第三方历史数据接口/快照，不是国泰管理人端逐日原始净值发布日志；数值匹配仍需独立来源交叉复核。",
         "- **正式回测继续暂停。** 本报告交由 Iron Man 独立复核；待国泰回复 PCF 取值规则、NAV 取值口径及历史上传/修订日志后，再判断是否具备开跑条件。","",
@@ -352,7 +376,10 @@ def main():
         "- summary.json：机器可读统计与来源摘要。",
         "- pcf_nav_comparison_all_3312.csv：全部 PCF 逐日比较结果。",
         "- pcf_nav_exceptions.csv：数值、日期及节假日上下文例外。",
-        "- ashare_long_holiday_windows.csv：A 股长假区间及前后交易日。",
+        "- ashare_holiday_windows.csv：全部 A 股节假日休市窗口。",
+        "- ashare_long_holiday_windows.csv：至少 3 个工作日休市的 A 股长假窗口及前后交易日。",
+        "- pcf_nav_lag_exceptions.csv：80 个滞后 3 个 A 股交易日的 PCF 样本。",
+        "- pcf_nav_unverifiable.csv：7 个缺少对应历史 NAV、暂不可判定的样本。",
         "- nav_history_snapshot_used.csv：本轮实际用于匹配的 NAV 日期/数值快照。",
     ]
     (OUT/"REPORT.md").write_text("\n".join(report)+"\n",encoding="utf-8")
