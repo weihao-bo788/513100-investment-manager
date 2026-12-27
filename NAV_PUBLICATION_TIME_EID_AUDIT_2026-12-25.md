@@ -1116,3 +1116,14 @@ NAV 首次公开时间审计仍未通过，正式回测继续暂停。停止重�
 ### 5. 当前处理决定
 
 等待国泰基金对历史 PCF/NAV 取值口径及发布/修订日志的正式回复；不因本次原件核对结果恢复回测。08:30 仍仅是制度栏目更新时间，不得用作逐日历史 NAV 首次公开时间。正式回测继续暂停，待用户交 Iron Man 复核及后续明确指示。
+
+
+## 2026-12-27：历史 PCF NAV 与 PreTradingDay 全量对应关系核验
+
+- 全量解析已归档的 3,312 份 PCF 原件（2013-05-15 至 2026-12-25），PCF 字段解析成功 3,312/3,312。
+- 使用 QDII Lens 历史单位净值数据（as_of 2026-12-27），可对照 PreTradingDay 的 PCF 共 3,305 份；其中 3,305 份数值完全一致，0 份数值不一致；另有 7 份因历史 NAV 日期缺失而暂不可判定。
+- 但 PreTradingDay 并非始终比 PCF TradingDay 早两个 A 股交易日：3,232 份相隔 2 个 A 股交易日，80 份相隔 3 个 A 股交易日；这 80 份均与美股工作日休市窗口重合，其中 5 份同时跨越 A 股工作日休市。
+- 自然日间隔、A 股节假日/长假前后窗口、美股休市窗口及 80 个三交易日滞后样本，均已在专项报告和 CSV 例外清单中分别列出。
+- 该核验支持“PCF NAV 数值与其 PreTradingDay 对应历史 NAV 一致”（在可比样本内 100%），但不支持将其简化成“始终固定滞后两个 A 股交易日”。第三方历史 NAV 数值匹配不等于首次公开时间证据，也不验证历史 PCF 版本/修订日志。
+- 专项报告：[REPORT.md](reports/pcf-nav-pretradingday-audit-2026-12-27/REPORT.md)；全量对照：[pcf_nav_comparison_all_3312.csv](reports/pcf-nav-pretradingday-audit-2026-12-27/pcf_nav_comparison_all_3312.csv)；例外清单：[pcf_nav_exceptions.csv](reports/pcf-nav-pretradingday-audit-2026-12-27/pcf_nav_exceptions.csv)；三交易日滞后清单：[pcf_nav_lag_exceptions.csv](reports/pcf-nav-pretradingday-audit-2026-12-27/pcf_nav_lag_exceptions.csv)。
+- **正式回测继续暂停**：等待国泰确认 PCF 字段取值规则、NAV 对应口径及历史上传/修订日志，再交 Iron Man 复核开跑条件。
