@@ -1,0 +1,63 @@
+{
+  "generated_at_utc": "2026-12-27T13:55:08.873464+00:00",
+  "pcf_artifact_id": 17840554661,
+  "pcf_artifact_sha256": "d74bd37ec7c6dfd99166322dcb20241b819f9b2be7a47bcf4e9dfdfe3bb5a356",
+  "nav_source": "QDII Lens live API",
+  "nav_source_url": "https://qdiilens.com/v1/funds/513100/premium-history?range=all",
+  "nav_source_as_of": "2026-12-27T21:30:04.027998+08:00",
+  "nav_source_sha256": "d598c782a33d03b86c38c4feff8eecc9536358d15ad4fdf030e8c3e3a0c58253",
+  "calendar_sources": {
+    "A_share": "exchange_calendars XSHG",
+    "US": "exchange_calendars XNYS"
+  },
+  "counts": {
+    "pcf_archive_raw_files": 3312,
+    "pcf_index_rows": 3323,
+    "pcf_parse_ok": 3312,
+    "pcf_parse_failures": 0,
+    "pcf_filename_tradingday_mismatches": 0,
+    "nav_source_rows": 3263,
+    "nav_dated_nonnull_rows": 3262,
+    "nav_unique_valuation_dates": 3262,
+    "nav_conflicting_valuation_dates": 0,
+    "nav_first_date": "2013-05-15",
+    "nav_last_date": "2026-12-24",
+    "pretradingday_comparable": 3305,
+    "pretradingday_exact_matches": 3305,
+    "pretradingday_value_mismatches": 0,
+    "pretradingday_history_missing": 7,
+    "exact_match_rate_comparable_pct": 100.0,
+    "exact_match_rate_all_parse_ok_pct": 99.788647,
+    "pretradingday_session_lag_distribution": {
+      "2": 3232,
+      "3": 80
+    },
+    "calendar_day_lag_distribution": {
+      "2": 1866,
+      "3": 14,
+      "4": 1189,
+      "5": 131,
+      "6": 38,
+      "7": 19,
+      "9": 17,
+      "10": 4,
+      "11": 22,
+      "12": 12
+    },
+    "us_market_weekday_closure_rows": 224,
+    "ashare_weekday_closure_rows": 182,
+    "ashare_long_holiday_pre_rows": 258,
+    "ashare_long_holiday_post_rows": 258,
+    "nav_mismatch_rows": 0,
+    "exception_rows_including_calendar_context": 684,
+    "first_pcf_trading_day": "2013-05-15",
+    "last_pcf_trading_day": "2026-12-25"
+  },
+  "nav_conflicting_dates": {},
+  "limitations": [
+    "NAV comparison series is the project's third-party QDII Lens history source, not an official manager-side publication log.",
+    "A value match to PreTradingDay validates date/value correspondence, not the time when NAV first became public.",
+    "Exchange calendars are reference calendars and do not establish PCF publication time or manager valuation policy.",
+    "A-share and US weekday closures are calendar-context flags, not automatically data-rule violations."
+  ]
+}
