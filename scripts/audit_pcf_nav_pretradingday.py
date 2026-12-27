@@ -177,7 +177,8 @@ def main():
     first_day = min(x["trading_day"] for x in pcf_rows if x["trading_day"])
     last_day = max(x["trading_day"] for x in pcf_rows if x["trading_day"])
     start_cal = (date.fromisoformat(first_day)-timedelta(days=15)).isoformat()
-    end_cal = (date.fromisoformat(last_day)+timedelta(days=15)).isoformat()
+    end_candidate = (date.fromisoformat(last_day)+timedelta(days=15)).isoformat()
+    end_cal = min(end_candidate, "2026-12-31")  # current XSHG calendar data boundary
     xshg, xnys = xc.get_calendar("XSHG"), xc.get_calendar("XNYS")
     xshg_dates = [s.strftime("%Y-%m-%d") for s in xshg.sessions_in_range(start_cal,end_cal)]
     xnys_dates = [s.strftime("%Y-%m-%d") for s in xnys.sessions_in_range(start_cal,end_cal)]
