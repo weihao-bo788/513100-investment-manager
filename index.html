@@ -180,10 +180,10 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><span>已触发回撤档位</span><strong id="triggeredTiers">待录入</strong></div>
 <div class="row"><span>回撤触发状态</span><strong id="executionGate">待录入</strong></div>
 <div class="row"><span>溢价风控状态</span><strong id="premiumGate">待录入</strong></div>
-<table><thead><tr><th>回撤档位</th><th>触发点位</th><th>计划金额</th><th>当前触发</th><th>实际成交</th><th>成交后储备余额</th></tr></thead><tbody id="levels"></tbody></table>
+<table><thead><tr><th>回撤档位</th><th>触发点位</th><th>计划金额</th><th>当前触发</th><th>实际成交</th><th>按档位累计余额</th></tr></thead><tbody id="levels"></tbody></table>
 <div class="row"><span>累计实际成交金额</span><strong id="executedTotal">0 元</strong></div>
 <div class="row"><span>扣除实际成交后的储备余额</span><strong id="reserveAfterExecuted">—</strong></div>
-<p class="muted">“当前触发”由现价回撤自动计算；“实际成交”必须在你确认券商成交后手动勾选，并可修正实际成交金额。触发不等于成交，价格反弹不会自动撤销成交记录，也不会自动将未成交档位标记为已买入。</p>
+<p class="muted">“当前触发”由现价回撤自动计算；“实际成交”必须在你确认券商成交后手动勾选，并可修正实际成交金额。触发不等于成交，价格反弹不会自动撤销成交记录，也不会自动将未成交档位标记为已买入。表格中的余额按-10%至-30%的档位顺序累计展示，不代表实际成交的先后顺序；总余额以“扣除实际成交后的储备余额”为准。</p>
 <div class="row"><span>计划加仓总额</span><strong id="plannedTotal">—</strong></div>
 <div class="row"><span>计划执行后余额</span><strong id="cashAfterPlan">—</strong></div>
 <p class="muted">默认金额：回撤 -10% 加 10 万；-15% 加 15 万；-20% 加 20 万；-25% 加 25 万；-30% 加 30 万。溢价风险不会自动改变触发档位或金额；本表不是自动下单信号。</p>
@@ -469,7 +469,8 @@ function writeTierExecutions(data){
     [10,15,20,25,30].forEach(t=>{
       const rec=data[t];
       if(rec&&typeof rec==='object'){
-        tierExecutions[t]={executed:rec.executed===true,amount:Math.max(1,Number(rec.amount)||tierPlanAmounts[t]),executedAt:typeof rec.executedAt==='string'?rec.executedAt:''};
+        const importedAmount=Number(rec.amount);
+        tierExecutions[t]={executed:rec.executed===true,amount:Number.isFinite(importedAmount)&&importedAmount>0?importedAmount:tierPlanAmounts[t],executedAt:typeof rec.executedAt==='string'?rec.executedAt:''};
       }
     });
   }
