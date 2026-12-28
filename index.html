@@ -468,6 +468,7 @@ function writeChecks(values){
   document.querySelectorAll('[data-task]').forEach((el,i)=>{
     el.checked=Array.isArray(values)?values[i]===true:false;
   });
+  localStorage.setItem('513100-weekly-checks',JSON.stringify(readChecks()));
 }
 function save(){
   localStorage.setItem('513100-manager',JSON.stringify(readFormData()));
