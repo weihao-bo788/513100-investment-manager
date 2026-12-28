@@ -349,7 +349,7 @@ if(dd===null){
   const amountByTier={10:100000,15:150000,20:200000,25:250000,30:300000};
   const tierText=triggered.map(t=>'-'+t+'%（'+money(amountByTier[t])+'元）').join('、');
   addDecision='场内价格已触发：'+tierText+'。溢价提示：'+(prem===null?'净值未录入，溢价待核验':premiumGate+'；该提示不改变五档档位和金额')+'。执行前请人工复核。';
-  addDecisionClass='good';
+  addDecisionClass=(prem!==null&&prem>=5)?'bad':'good';
 }
 $('homeAddDecision').textContent=addDecision;
 $('homeAddDecision').className=addDecisionClass;
