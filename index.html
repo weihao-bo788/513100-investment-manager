@@ -118,8 +118,11 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="grid">
 <div><label>持仓市值（元）</label><input id="mv" type="number" value="600000" step="1000"></div>
 <div><label>持仓均价（元）</label><input id="cost" type="number" value="2.192" step="0.001"></div>
-<div><label>当前价格（元）</label><input id="price" type="number" placeholder="手动填写" step="0.001"></div>
-<div><label>参考净值（元）</label><input id="nav" type="number" placeholder="手动填写" step="0.001"></div>
+<div><label>513100 当前场内价格（元）</label><input id="price" type="number" placeholder="手动填写" step="0.001"></div>
+<div><label>513100 参考NAV（元）</label><input id="nav" type="number" placeholder="手动填写" step="0.001"></div>
+<div><label>纳指100阶段高点（指数点位）</label><input id="ndxPeak" type="number" placeholder="手动填写" step="0.01"></div>
+<div><label>纳指100当前点位</label><input id="ndxNow" type="number" placeholder="手动填写" step="0.01"></div>
+<div><label>513100 NAV阶段高点（元）</label><input id="navPeak" type="number" placeholder="手动填写" step="0.001"></div>
 <div><label>回撤备用资金（元）</label><input id="cash" type="number" value="1200000" step="10000"></div>
 <div><label>目标底仓预算（元）</label><input id="core" type="number" value="1000000" step="10000"></div>
 </div>
@@ -150,10 +153,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <section class="card">
 <h2>回撤加仓参考表</h2>
-<p class="muted">以下统一使用 513100 场内价格（元）计算。阶段高点与当前价格必须使用同一口径；不要填写纳指指数点位。</p>
+<p class="muted">本计划唯一触发基准：513100场内价格回撤。阶段高点与当前场内价格必须使用同一口径；纳指指数和基金NAV回撤仅作独立观察，不改变本表档位。</p>
 <label>513100 阶段高点（元）</label><input id="peak" type="number" step="0.001" placeholder="例如 2.500">
-<label>513100 当前价格（元）</label><input id="now" type="number" step="0.001" placeholder="例如 2.300">
-<div class="row"><span>当前回撤幅度</span><strong id="drawdown">待录入</strong></div>
+<div class="row"><span>513100场内价格回撤（加仓触发口径）</span><strong id="drawdown">待录入</strong></div>
 
 <div class="row"><span>已触发回撤档位</span><strong id="triggeredTiers">待录入</strong></div>
 <div class="row"><span>回撤触发状态</span><strong id="executionGate">待录入</strong></div>
@@ -161,7 +163,13 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <table><thead><tr><th>回撤幅度</th><th>触发点位</th><th>计划加仓</th><th>累计投入</th><th>剩余资金</th></tr></thead><tbody id="levels"></tbody></table>
 <div class="row"><span>计划加仓总额</span><strong id="plannedTotal">—</strong></div>
 <div class="row"><span>计划执行后余额</span><strong id="cashAfterPlan">—</strong></div>
-<p class="muted">默认金额：回撤 -10% 加 10 万；-15% 加 15 万；-20% 加 20 万；-25% 加 25 万；-30% 加 30 万。不是自动下单信号。</p>
+<p class="muted">默认金额：回撤 -10% 加 10 万；-15% 加 15 万；-20% 加 20 万；-25% 加 25 万；-30% 加 30 万。溢价风险不会自动改变触发档位或金额；本表不是自动下单信号。</p>
+</section>
+<section class="card" id="independentDrawdowns">
+<h2>独立观察指标（不触发五档加仓）</h2>
+<div class="row"><span>纳指100指数回撤</span><strong id="ndxDrawdown">待录入</strong></div>
+<div class="row"><span>513100 NAV回撤</span><strong id="navDrawdown">待录入</strong></div>
+<p class="muted">纳指100使用指数阶段高点与当前指数点位；NAV使用基金NAV阶段高点与当前参考NAV。两项仅用于市场和基金净值观察，不能替代513100场内价格回撤触发五档计划。请手动核实数据日期、来源及口径。</p>
 </section>
 <section class="card">
 <h2>溢价纪律与风险检查</h2>
@@ -190,7 +198,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const ids=['mv','cost','price','nav','cash','core','peak','now'];
+const ids=['mv','cost','price','nav','cash','core','peak','ndxPeak','ndxNow','navPeak'];
 function val(id){return Number($(id).value)||0}
 function money(n){return Number(n).toLocaleString('zh-CN',{maximumFractionDigits:0})}
 function fetchTencentPrice(){
@@ -267,10 +275,16 @@ $('premiumStatus').textContent=premiumStatus;
 $('premiumStatus').className=premiumClass;
 $('premium').className=premiumClass;
 
-const peak=val('peak'),now=val('now');
+const peak=val('peak'),now=val('price');
 const dd=peak>0&&now>0
   ? Number(((now/peak-1)*100).toFixed(2))
   : null;
+const ndxPeak=val('ndxPeak'),ndxNow=val('ndxNow');
+const ndxDd=ndxPeak>0&&ndxNow>0?Number(((ndxNow/ndxPeak-1)*100).toFixed(2)):null;
+const navPeak=val('navPeak');
+const navDd=navPeak>0&&nav>0?Number(((nav/navPeak-1)*100).toFixed(2)):null;
+$('ndxDrawdown').textContent=ndxDd===null?'待录入':ndxDd.toFixed(2)+'%';
+$('navDrawdown').textContent=navDd===null?'待录入':navDd.toFixed(2)+'%';
 
 $('drawdown').textContent=dd===null?'待录入':dd.toFixed(2)+'%';
 
@@ -324,53 +338,19 @@ $('homeExecutionGate').className = gateClass;
 $('homePremiumGate').textContent = premiumGate;
 $('homePremiumGate').className = premiumGateClass;
 
-let addDecision='等待录入行情和净值';
+let addDecision='等待录入513100场内价格和阶段高点';
 let addDecisionClass='';
-
-if(prem===null || dd===null){
-  addDecision='数据不完整，暂不判断';
+if(dd===null){
+  addDecision='场内价格数据不完整，暂不能判断五档触发状态';
   addDecisionClass='bad';
-
-}else if(prem<5){
-  if(dd<=-10){
-    addDecision='回撤已达-10%，可人工评估加仓，单次上限5万元';
-  }else{
-    addDecision='溢价低于5%，等待纳指回撤至-10%';
-  }
-
-}else if(prem<10){
-  if(dd<=-15){
-    addDecision='回撤已达-15%，可人工评估加仓，单次上限2万元';
-  }else{
-    addDecision='溢价5%～10%，等待纳指回撤至-15%';
-  }
-
-}else if(prem<15){
-  if(dd<=-20){
-    addDecision='回撤已达-20%，可人工评估加仓，单次上限2万元';
-  }else{
-    addDecision='溢价10%～15%，等待纳指回撤至-20%';
-  }
-
-}else if(prem<=20){
-  if(dd<=-30){
-    addDecision='回撤已达-30%，可人工评估加仓，单次上限2万元';
-  }else if(dd<=-25){
-    addDecision='回撤已达-25%，可人工评估加仓，单次上限1万元';
-  }else{
-    addDecision='溢价15%～20%，等待纳指回撤至-25%';
-  }
-
+}else if(triggered.length===0){
+  addDecision='513100场内价格尚未达到-10%首档回撤';
 }else{
-  if(dd<=-30){
-    addDecision='极端回撤已触发，必须人工复核，不自动放行';
-    addDecisionClass='bad';
-  }else{
-    addDecision='溢价超过20%，等待纳指回撤至-30%，暂不自动放行';
-    addDecisionClass='bad';
-  }
+  const amountByTier={10:100000,15:150000,20:200000,25:250000,30:300000};
+  const tierText=triggered.map(t=>'-'+t+'%（'+money(amountByTier[t])+'元）').join('、');
+  addDecision='场内价格已触发：'+tierText+'。溢价提示：'+(prem===null?'净值未录入，溢价待核验':premiumGate+'；该提示不改变五档档位和金额')+'。执行前请人工复核。';
+  addDecisionClass='good';
 }
-
 $('homeAddDecision').textContent=addDecision;
 $('homeAddDecision').className=addDecisionClass;
 
