@@ -180,7 +180,10 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><span>已触发回撤档位</span><strong id="triggeredTiers">待录入</strong></div>
 <div class="row"><span>回撤触发状态</span><strong id="executionGate">待录入</strong></div>
 <div class="row"><span>溢价风控状态</span><strong id="premiumGate">待录入</strong></div>
-<table><thead><tr><th>回撤幅度</th><th>触发点位</th><th>计划加仓</th><th>累计投入</th><th>剩余资金</th></tr></thead><tbody id="levels"></tbody></table>
+<table><thead><tr><th>回撤档位</th><th>触发点位</th><th>计划金额</th><th>当前触发</th><th>实际成交</th><th>成交后储备余额</th></tr></thead><tbody id="levels"></tbody></table>
+<div class="row"><span>累计实际成交金额</span><strong id="executedTotal">0 元</strong></div>
+<div class="row"><span>扣除实际成交后的储备余额</span><strong id="reserveAfterExecuted">—</strong></div>
+<p class="muted">“当前触发”由现价回撤自动计算；“实际成交”必须在你确认券商成交后手动勾选，并可修正实际成交金额。触发不等于成交，价格反弹不会自动撤销成交记录，也不会自动将未成交档位标记为已买入。</p>
 <div class="row"><span>计划加仓总额</span><strong id="plannedTotal">—</strong></div>
 <div class="row"><span>计划执行后余额</span><strong id="cashAfterPlan">—</strong></div>
 <p class="muted">默认金额：回撤 -10% 加 10 万；-15% 加 15 万；-20% 加 20 万；-25% 加 25 万；-30% 加 30 万。溢价风险不会自动改变触发档位或金额；本表不是自动下单信号。</p>
@@ -416,31 +419,75 @@ $('homeAddDecision').className=addDecisionClass;
 
 const tiers=[10,15,20,25,30];
 const amounts=[100000,150000,200000,250000,300000];
-
-let cumulative=0;
-
+let executedCumulative=0;
+let executedTotal=0;
 $('levels').innerHTML=tiers.map((t,i)=>{
-  cumulative+=amounts[i];
-  const remaining=cash-cumulative;
-
+  const rec=tierExecutions[t]||{};
+  const isExecuted=rec.executed===true;
+  const actualAmount=isExecuted?Math.max(0,Number(rec.amount)||amounts[i]):0;
+  executedCumulative+=actualAmount;
+  executedTotal+=actualAmount;
+  const remaining=cash-executedCumulative;
+  const isTriggered=dd!==null&&dd<=-t;
   return `<tr>
     <td>-${t}%</td>
-<td>${peak>0?(peak*(1-t/100)).toFixed(3)+' 元':'—'}</td>
+    <td>${peak>0?(peak*(1-t/100)).toFixed(3)+' 元':'—'}</td>
     <td>${money(amounts[i])} 元</td>
-    <td>${money(cumulative)} 元</td>
-    <td class="${remaining<0?'bad':'good'}">
-      ${remaining>=0?money(remaining)+' 元':'不足 '+money(-remaining)+' 元'}
-    </td>
+    <td class="${isTriggered?'good':''}">${isTriggered?'已触发':'未触发'}</td>
+    <td><label style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${isExecuted?'checked':''} onchange="setTierExecuted(${t},this.checked)">已成交</label><input aria-label="-${t}%实际成交金额" type="number" min="0" step="1000" value="${isExecuted?actualAmount:''}" placeholder="成交金额" style="min-width:95px;padding:6px;font-size:13px" onchange="setTierAmount(${t},this.value)"></td>
+    <td class="${remaining<0?'bad':'good'}">${remaining>=0?money(remaining)+' 元':'不足 '+money(-remaining)+' 元'}</td>
   </tr>`;
 }).join('');
-
+$('executedTotal').textContent=money(executedTotal)+' 元';
+$('reserveAfterExecuted').textContent=cash-executedTotal>=0?money(cash-executedTotal)+' 元':'储备不足 '+money(executedTotal-cash)+' 元';
+$('reserveAfterExecuted').className=cash-executedTotal>=0?'good':'bad';
 const total=amounts.reduce((a,b)=>a+b,0);
 const after=cash-total;
-
 $('plannedTotal').textContent=money(total)+' 元';
-$('cashAfterPlan').textContent=
-  after>=0?money(after)+' 元':'资金不足 '+money(-after)+' 元';
+$('cashAfterPlan').textContent=after>=0?money(after)+' 元':'资金不足 '+money(-after)+' 元';
 $('cashAfterPlan').className=after>=0?'good':'bad';
+}
+const tierExecutions={};
+const tierPlanAmounts={10:100000,15:150000,20:200000,25:250000,30:300000};
+function readTierExecutions(){
+  const copy={};
+  Object.keys(tierExecutions).forEach(key=>{
+    const rec=tierExecutions[key]||{};
+    copy[key]={executed:rec.executed===true,amount:Math.max(0,Number(rec.amount)||0)};
+  });
+  return copy;
+}
+function writeTierExecutions(data){
+  Object.keys(tierExecutions).forEach(key=>delete tierExecutions[key]);
+  if(data&&typeof data==='object'&&!Array.isArray(data)){
+    [10,15,20,25,30].forEach(t=>{
+      const rec=data[t];
+      if(rec&&typeof rec==='object'){
+        tierExecutions[t]={executed:rec.executed===true,amount:Math.max(0,Number(rec.amount)||tierPlanAmounts[t])};
+      }
+    });
+  }
+  localStorage.setItem('513100-tier-executions',JSON.stringify(readTierExecutions()));
+}
+function setTierExecuted(t,checked){
+  const rec=tierExecutions[t]||{executed:false,amount:tierPlanAmounts[t]};
+  rec.executed=checked===true;
+  if(rec.executed&&!(Number(rec.amount)>0))rec.amount=tierPlanAmounts[t];
+  tierExecutions[t]=rec;
+  localStorage.setItem('513100-tier-executions',JSON.stringify(readTierExecutions()));
+  calc();
+}
+function setTierAmount(t,value){
+  const rec=tierExecutions[t]||{executed:false,amount:tierPlanAmounts[t]};
+  const amount=Number(value);
+  rec.amount=Number.isFinite(amount)&&amount>=0?amount:0;
+  tierExecutions[t]=rec;
+  localStorage.setItem('513100-tier-executions',JSON.stringify(readTierExecutions()));
+  calc();
+}
+function loadTierExecutions(){
+  try{writeTierExecutions(JSON.parse(localStorage.getItem('513100-tier-executions')||'{}'));}
+  catch(e){writeTierExecutions({});}
 }
 const monitorIds = ['mRisk','mPremium','m160213','m513100'];
 
@@ -507,11 +554,12 @@ function load(){
 }
 function exportData(){
   const backup={
-    schemaVersion:2,
+    schemaVersion:3,
     exportedAt:new Date().toISOString(),
     formData:readFormData(),
     monitor:readMonitor(),
-    weeklyChecks:readChecks()
+    weeklyChecks:readChecks(),
+    tierExecutions:readTierExecutions()
   };
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
@@ -528,20 +576,22 @@ function importData(e){
   reader.onload=()=>{
     try{
       const backup=JSON.parse(reader.result);
-      const isV2=backup&&backup.schemaVersion===2&&backup.formData&&typeof backup.formData==='object';
-      // 兼容旧版仅包含表单字段的平铺JSON备份。
-      const formData=isV2?backup.formData:backup;
+      const isVersioned=backup&&(backup.schemaVersion===2||backup.schemaVersion===3)&&backup.formData&&typeof backup.formData==='object';
+      const isV3=isVersioned&&backup.schemaVersion===3;
+      // 兼容V2版本化备份和更早的平铺JSON备份。
+      const formData=isVersioned?backup.formData:backup;
       if(!formData||typeof formData!=='object'||Array.isArray(formData)) throw new Error('invalid backup');
       writeFormData(formData);
       localStorage.setItem('513100-manager',JSON.stringify(readFormData()));
-      if(isV2){
+      if(isVersioned){
         const monitor=backup.monitor&&typeof backup.monitor==='object'?backup.monitor:{};
         writeMonitor(monitor);
         localStorage.setItem('513100-monitor',JSON.stringify(monitor));
         writeChecks(backup.weeklyChecks);
       }
+      if(isV3){writeTierExecutions(backup.tierExecutions||{});}
       calc();
-      alert(isV2?'完整备份导入成功：持仓行情、监控状态和每周清单已恢复。':'旧版备份导入成功：已恢复持仓与行情字段；旧版不含监控状态和每周清单，请重新核对。');
+      alert(isV3?'完整备份导入成功：持仓行情、监控状态、每周清单和档位成交记录已恢复。':isVersioned?'V2备份导入成功：已恢复表单、监控和每周清单；该版本不含档位成交记录，原有成交记录予以保留。':'旧版备份导入成功：已恢复表单字段；旧版不含监控、每周清单和档位成交记录，请重新核对。');
     }catch(err){
       alert('备份文件格式不正确，未能导入。');
     }finally{
@@ -563,6 +613,6 @@ function resetChecks(){
   localStorage.setItem('513100-weekly-checks',JSON.stringify(readChecks()));
 }
 ids.forEach(id=>$(id).addEventListener('input',calc));buildChecks();load();
-loadMonitor();
+loadMonitor();loadTierExecutions();calc();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
