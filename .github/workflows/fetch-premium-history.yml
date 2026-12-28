@@ -3,9 +3,17 @@ name: Fetch 513100 Premium History
 
 on:
   workflow_dispatch:
+  schedule:
+    # Tuesday covers the normal Monday H.10 release; Wednesday covers holiday delays.
+    - cron: '17 7 * * 2'
+    - cron: '17 7 * * 3'
 
 permissions:
   contents: write
+
+concurrency:
+  group: fetch-513100-premium-history
+  cancel-in-progress: false
 
 jobs:
   fetch:
@@ -158,72 +166,91 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
           python - <<'PY'
-          import json
-          import os
-          import time
-          import urllib.parse
-          import urllib.request
-          from datetime import datetime, timezone
+          import json, math, os, time, urllib.error, urllib.parse, urllib.request
+          from datetime import date, datetime, timezone
           from pathlib import Path
 
           api_key = os.environ.get("FRED_API_KEY", "").strip()
           if not api_key:
               raise ValueError("FRED_API_KEY GitHub Secret is missing")
 
-          today = datetime.now(timezone.utc).date().isoformat()
+          today = datetime.now(timezone.utc).date()
           sid = "DEXCHUS"
-          start_date = "2013-05-15"
+          start_date = date(2013, 5, 15)
+          output = Path("data/usdcny-fred-history.json")
+          old = json.loads(output.read_text(encoding="utf-8")) if output.exists() else {}
+          old_rows = old.get("data", [])
+          old_dates = {row["date"] for row in old_rows}
+          old_latest = date.fromisoformat(old["latest_date"]) if old.get("latest_date") else start_date
+          old_count = int(old.get("record_count", 0))
 
           params = urllib.parse.urlencode({
-              "series_id": sid,
-              "api_key": api_key,
-              "file_type": "json",
-              "observation_start": start_date,
-              "observation_end": today,
-              "sort_order": "asc",
-              "limit": 100000
+              "series_id": sid, "api_key": api_key, "file_type": "json",
+              "observation_start": start_date.isoformat(),
+              "observation_end": today.isoformat(),
+              "sort_order": "asc", "limit": 100000
           })
-
-          url = "https://api.stlouisfed.org/fred/series/observations?" + params
           request = urllib.request.Request(
-              url,
+              "https://api.stlouisfed.org/fred/series/observations?" + params,
               headers={"User-Agent": "513100-investment-manager/1.0"}
           )
 
           payload = None
-          for attempt in range(3):
+          for attempt in range(5):
               try:
                   with urllib.request.urlopen(request, timeout=60) as response:
                       payload = json.loads(response.read().decode("utf-8"))
                   break
-              except Exception as error:
-                  print(f"FRED API attempt {attempt + 1} failed: {error}")
-                  if attempt == 2:
+              except urllib.error.HTTPError as error:
+                  retryable = error.code == 429 or 500 <= error.code < 600
+                  print(f"FRED HTTP {error.code}, attempt {attempt + 1}")
+                  if not retryable or attempt == 4:
                       raise
-                  time.sleep(5 * (attempt + 1))
+                  time.sleep(min(60, 5 * (2 ** attempt)))
+              except Exception as error:
+                  print(f"FRED request attempt {attempt + 1} failed: {error}")
+                  if attempt == 4:
+                      raise
+                  time.sleep(min(60, 5 * (2 ** attempt)))
 
-          observations = payload.get("observations", [])
-          rows = []
+          if not isinstance(payload, dict) or not isinstance(payload.get("observations"), list):
+              raise ValueError("FRED response has an invalid structure")
+          if payload.get("error_code"):
+              raise ValueError(f"FRED API error: {payload.get('error_message')}")
+          observations = payload["observations"]
+          if not observations:
+              raise ValueError("FRED returned no observations")
 
+          seen, rows = set(), []
           for item in observations:
-              date = item.get("date")
+              d = item.get("date")
+              if not d:
+                  raise ValueError("FRED observation is missing date")
+              date.fromisoformat(d)
+              if d in seen:
+                  raise ValueError(f"Duplicate FRED date: {d}")
+              seen.add(d)
               value = item.get("value")
-              if not date or not value or value == ".":
+              if value is None or value == ".":
                   continue
-              rows.append({
-                  "date": date,
-                  "value": float(value)
-              })
+              number = float(value)
+              if not math.isfinite(number) or number <= 0:
+                  raise ValueError(f"Invalid FRED value on {d}: {value}")
+              rows.append({"date": d, "value": number})
 
           rows.sort(key=lambda row: row["date"])
-          unique = {row["date"]: row for row in rows}
-          rows = sorted(unique.values(), key=lambda row: row["date"])
-
-          if len(rows) < 2000:
-              raise ValueError(f"{sid}: insufficient records: {len(rows)}")
-
-          if rows[0]["date"] > start_date:
-              raise ValueError(f"History starts too late: {rows[0]['date']}")
+          if len(rows) < 2000 or not rows or date.fromisoformat(rows[0]["date"]) > start_date:
+              raise ValueError("FRED history is empty, too short, or starts too late")
+          new_dates = {row["date"] for row in rows}
+          missing_old = sorted(old_dates - new_dates)
+          if missing_old:
+              raise ValueError("FRED lost previously stored dates: " + ", ".join(missing_old[:20]))
+          latest = date.fromisoformat(rows[-1]["date"])
+          if latest < old_latest or len(rows) < old_count:
+              raise ValueError("FRED latest date or record count regressed")
+          age = (today - latest).days
+          if age < 0 or age > 10:
+              raise ValueError(f"FRED data stale/future-dated: latest={latest}, age_days={age}")
 
           result = {
               "series_id": sid,
@@ -238,16 +265,11 @@ jobs:
               "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
               "data": rows
           }
-
-          output = Path("data/usdcny-fred-history.json")
           output.parent.mkdir(parents=True, exist_ok=True)
-          output.write_text(
-              json.dumps(result, ensure_ascii=False, indent=2),
-              encoding="utf-8"
-          )
-
-          print(f"{sid}: {len(rows)} records")
-          print(f"Date range: {rows[0]['date']} to {rows[-1]['date']}")
+          temp = output.with_suffix(output.suffix + ".tmp")
+          temp.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+          temp.replace(output)
+          print(f"{sid}: {len(rows)} records; latest={latest}; new={len(new_dates-old_dates)}; age={age}d")
           PY
 
       - name: Build aligned Nasdaq-100 and 513100 comparison history
@@ -292,6 +314,27 @@ jobs:
           common_dates = sorted(
               set(premium_map) & set(ndx_map)
           )
+
+          previous_output = base / "nasdaq100-513100-comparison-history.json"
+          if previous_output.exists():
+              previous = json.loads(previous_output.read_text(encoding="utf-8"))
+              previous_rows = previous.get("data", [])
+              previous_dates = {row["date"] for row in previous_rows}
+              missing_dates = sorted(previous_dates - set(common_dates))
+              if missing_dates:
+                  raise ValueError(
+                      "Comparison history lost prior dates: "
+                      + ", ".join(missing_dates[:20])
+                  )
+              prior_fx_dates = {
+                  row["date"] for row in previous_rows if row.get("fx_available")
+              }
+              missing_fx = sorted(prior_fx_dates - set(fx_map))
+              if missing_fx:
+                  raise ValueError(
+                      "Previously matched FX dates disappeared: "
+                      + ", ".join(missing_fx[:20])
+                  )
 
           if len(common_dates) < 1000:
               raise ValueError(
@@ -364,10 +407,12 @@ jobs:
           }
 
           output = base / "nasdaq100-513100-comparison-history.json"
-          output.write_text(
+          temp_output = output.with_suffix(output.suffix + ".tmp")
+          temp_output.write_text(
               json.dumps(result, ensure_ascii=False, indent=2),
               encoding="utf-8"
           )
+          temp_output.replace(output)
 
           print("Comparison history generated")
           print("Records:", len(rows))
