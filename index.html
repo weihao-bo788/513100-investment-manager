@@ -152,7 +152,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><span>当前底仓市值</span><strong id="coreCurrentDisplay">—</strong></div>
 <div class="row"><span>底仓预算完成度</span><strong id="coreProgressDisplay">—</strong></div>
 <div class="row"><span>距离目标底仓还差</span><strong id="coreGapDisplay">—</strong></div>
-<div class="row"><span>独立回撤储备</span><strong id="reserveBudgetDisplay">—</strong></div>
+<div class="row"><span>独立回撤储备（初始预算）</span><strong id="reserveBudgetDisplay">—</strong></div>
 <div class="row"><span>五档计划累计加仓</span><strong id="ladderBudgetDisplay">—</strong></div>
 <div class="row"><span>五档全部执行后储备余额</span><strong id="reserveAfterLadderDisplay">—</strong></div>
 <p class="muted">资金分账口径：目标底仓预算包含当前已有持仓，现有持仓先计入底仓，不重复占用回撤储备；回撤储备独立计算。五档加仓计划沿用原金额，总计100万元，若全部执行后，按120万元初始储备计算剩余20万元。底仓预算缺口与五档计划不是同一笔资金，不会自动相互抵扣。</p>
@@ -353,9 +353,10 @@ $('drawdown').textContent=dd===null?'待录入':dd.toFixed(2)+'%';
 
 const triggered=dd===null?[]:[10,15,20,25,30].filter(t=>dd<=-t);
 
+const pendingTriggered=dd===null?[]:triggered.filter(t=>!(tierExecutions[t]&&tierExecutions[t].executed===true));
 $('triggeredTiers').textContent=
   dd===null?'待录入':
-  triggered.length?triggered.map(t=>'-'+t+'%').join('、'):'尚未触发';
+  triggered.length?triggered.map(t=>'-'+t+'%'+(tierExecutions[t]&&tierExecutions[t].executed===true?'（已成交）':'（待执行）')).join('、'):'尚未触发';
 
 let gate='待录入',gateClass='';
 
@@ -408,10 +409,14 @@ if(dd===null){
   addDecisionClass='bad';
 }else if(triggered.length===0){
   addDecision='513100场内价格尚未达到-10%首档回撤';
+}else if(pendingTriggered.length===0){
+  addDecision='价格已触发的档位均已确认成交，不重复列入待执行金额。';
+  addDecisionClass='good';
 }else{
   const amountByTier={10:100000,15:150000,20:200000,25:250000,30:300000};
-  const tierText=triggered.map(t=>'-'+t+'%（'+money(amountByTier[t])+'元）').join('、');
-  addDecision='场内价格已触发：'+tierText+'。溢价提示：'+(prem===null?'NAV/价格时点未通过核验，溢价不可可靠判断':premiumGate+'；该提示不改变五档档位和金额')+'。执行前请人工复核。';
+  const tierText=pendingTriggered.map(t=>'-'+t+'%（计划'+money(amountByTier[t])+'元）').join('、');
+  const alreadyDone=triggered.filter(t=>tierExecutions[t]&&tierExecutions[t].executed===true);
+  addDecision='尚待执行档位：'+tierText+(alreadyDone.length?'；已成交档位：'+alreadyDone.map(t=>'-'+t+'%').join('、'):'')+'。溢价提示：'+(prem===null?'NAV/价格时点未通过核验，溢价不可可靠判断':premiumGate+'；该提示不改变五档档位和金额')+'。执行前请人工复核。';
   addDecisionClass=(prem!==null&&prem>=5)?'bad':'good';
 }
 $('homeAddDecision').textContent=addDecision;
@@ -424,7 +429,7 @@ let executedTotal=0;
 $('levels').innerHTML=tiers.map((t,i)=>{
   const rec=tierExecutions[t]||{};
   const isExecuted=rec.executed===true;
-  const actualAmount=isExecuted?Math.max(0,Number(rec.amount)||amounts[i]):0;
+  const actualAmount=isExecuted?Math.max(1,Number(rec.amount)||amounts[i]):0;
   executedCumulative+=actualAmount;
   executedTotal+=actualAmount;
   const remaining=cash-executedCumulative;
@@ -434,13 +439,14 @@ $('levels').innerHTML=tiers.map((t,i)=>{
     <td>${peak>0?(peak*(1-t/100)).toFixed(3)+' 元':'—'}</td>
     <td>${money(amounts[i])} 元</td>
     <td class="${isTriggered?'good':''}">${isTriggered?'已触发':'未触发'}</td>
-    <td><label style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${isExecuted?'checked':''} onchange="setTierExecuted(${t},this.checked)">已成交</label><small class="muted">${isExecuted&&rec.executedAt?new Date(rec.executedAt).toLocaleString('zh-CN'):''}</small><input aria-label="-${t}%实际成交金额" type="number" min="0" step="1000" value="${isExecuted?actualAmount:''}" placeholder="成交金额" style="min-width:95px;padding:6px;font-size:13px" onchange="setTierAmount(${t},this.value)"></td>
+    <td><label style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${isExecuted?'checked':''} onchange="setTierExecuted(${t},this.checked)">已成交</label><small class="muted">${isExecuted&&rec.executedAt?new Date(rec.executedAt).toLocaleString('zh-CN'):''}</small><input aria-label="-${t}%实际成交金额" type="number" min="0" step="1000" value="${isExecuted?actualAmount:''}" placeholder="成交金额" min="1" ${isExecuted?'':'disabled'} style="min-width:95px;padding:6px;font-size:13px" onchange="setTierAmount(${t},this.value)"></td>
     <td class="${remaining<0?'bad':'good'}">${remaining>=0?money(remaining)+' 元':'不足 '+money(-remaining)+' 元'}</td>
   </tr>`;
 }).join('');
 $('executedTotal').textContent=money(executedTotal)+' 元';
 $('reserveAfterExecuted').textContent=cash-executedTotal>=0?money(cash-executedTotal)+' 元':'储备不足 '+money(executedTotal-cash)+' 元';
 $('reserveAfterExecuted').className=cash-executedTotal>=0?'good':'bad';
+$('reserve').textContent=money(cash-executedTotal);
 const total=amounts.reduce((a,b)=>a+b,0);
 const after=cash-total;
 $('plannedTotal').textContent=money(total)+' 元';
@@ -463,7 +469,7 @@ function writeTierExecutions(data){
     [10,15,20,25,30].forEach(t=>{
       const rec=data[t];
       if(rec&&typeof rec==='object'){
-        tierExecutions[t]={executed:rec.executed===true,amount:Math.max(0,Number(rec.amount)||tierPlanAmounts[t]),executedAt:typeof rec.executedAt==='string'?rec.executedAt:''};
+        tierExecutions[t]={executed:rec.executed===true,amount:Math.max(1,Number(rec.amount)||tierPlanAmounts[t]),executedAt:typeof rec.executedAt==='string'?rec.executedAt:''};
       }
     });
   }
@@ -481,7 +487,7 @@ function setTierExecuted(t,checked){
 function setTierAmount(t,value){
   const rec=tierExecutions[t]||{executed:false,amount:tierPlanAmounts[t]};
   const amount=Number(value);
-  rec.amount=Number.isFinite(amount)&&amount>=0?amount:0;
+  rec.amount=Number.isFinite(amount)&&amount>0?amount:tierPlanAmounts[t];
   tierExecutions[t]=rec;
   localStorage.setItem('513100-tier-executions',JSON.stringify(readTierExecutions()));
   calc();
