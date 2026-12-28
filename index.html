@@ -116,7 +116,8 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <section class="card">
 <h2>持仓与行情录入</h2>
 <div class="grid">
-<div><label>持仓市值（元）</label><input id="mv" type="number" value="600000" step="1000"></div>
+<div><label>持仓市值（元，参考值）</label><input id="mv" type="number" value="600000" step="1000"></div>
+<div><label>实际持有份额（份）</label><input id="shares" type="number" placeholder="请按券商持仓填写" step="1"></div>
 <div><label>持仓均价（元）</label><input id="cost" type="number" value="2.192" step="0.001"></div>
 <div><label>513100 当前场内价格（元）</label><input id="price" type="number" placeholder="手动填写" step="0.001"></div>
 <div><label>513100 参考NAV（元）</label><input id="nav" type="number" placeholder="手动填写" step="0.001"></div>
@@ -138,6 +139,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <small id="quoteTime" class="muted">本次尚未获取，请点击按钮核验</small>
 </div>
 </div>
+<p class="muted">持仓盈亏只根据你从券商持仓页录入的实际份额计算，不会再用持仓市值除以当前价格猜测份额。若尚未录入份额，市值仅显示参考值，盈亏显示待录入。旧版备份不含份额，导入后请从券商核对并补录。</p>
 <p class="muted">成交价可通过腾讯行情接口获取；参考净值仍需手动录入。行情可能延迟或中断。</p>
 </section>
 
@@ -198,7 +200,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const ids=['mv','cost','price','nav','cash','core','peak','ndxPeak','ndxNow','navPeak'];
+const ids=['mv','shares','cost','price','nav','cash','core','peak','ndxPeak','ndxNow','navPeak'];
 function val(id){return Number($(id).value)||0}
 function money(n){return Number(n).toLocaleString('zh-CN',{maximumFractionDigits:0})}
 function fetchTencentPrice(){
@@ -241,17 +243,18 @@ $('quoteTime').textContent='本机获取时间：'+new Date().toLocaleString('zh
   document.body.appendChild(script);
 }
 function calc(){
- const mv=val('mv'),cost=val('cost'),p=val('price'),nav=val('nav'),cash=val('cash');
- $('marketValue').textContent=money(mv);$('avgCost').textContent=cost?cost.toFixed(3):'—';$('reserve').textContent=money(cash);
- // mv 是当前持仓市值，按现价反推持有份额
-const shares=p>0&&mv>0?mv/p:0;
-const costAmount=shares*cost;
-const pnl=p>0&&cost>0&&mv>0?mv-costAmount:null;
-const pnlRate=pnl===null?null:(p/cost-1)*100;
-
-$('pnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl);
-$('pnl').className='metric '+(pnl===null?'':pnl>=0?'good':'bad');
-$('livepnl').textContent=pnl===null?'—':(pnl>=0?'+':'')+money(pnl)+' 元（'+(pnlRate>=0?'+':'')+pnlRate.toFixed(2)+'%）';
+ const mv=val('mv'),shares=val('shares'),cost=val('cost'),p=val('price'),nav=val('nav'),cash=val('cash');
+ const hasShares=Number.isFinite(shares)&&shares>0;
+ const marketValue=hasShares&&p>0?shares*p:mv;
+ $('marketValue').textContent=money(marketValue);
+ $('avgCost').textContent=cost?cost.toFixed(3):'—';
+ $('reserve').textContent=money(cash);
+ // 不再用市值除以现价反推份额；只有录入真实持有份额后才计算盈亏。
+ const pnl=hasShares&&p>0&&cost>0?shares*(p-cost):null;
+ const pnlRate=pnl===null?null:(p/cost-1)*100;
+ $('pnl').textContent=pnl===null?'需录入实际份额':(pnl>=0?'+':'')+money(pnl);
+ $('pnl').className='metric '+(pnl===null?'':pnl>=0?'good':'bad');
+ $('livepnl').textContent=pnl===null?'需录入实际持有份额、当前价格和成本价':(pnl>=0?'+':'')+money(pnl)+' 元（'+(pnlRate>=0?'+':'')+pnlRate.toFixed(2)+'%）';
  const prem=p&&nav?(p/nav-1)*100:null;
 
 $('premium').textContent=prem===null?'待录入行情':prem.toFixed(2)+'%';
