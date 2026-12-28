@@ -41,17 +41,46 @@ jobs:
               raw = response.read()
 
           data = json.loads(raw)
-          if not data:
-              raise ValueError("QDII Lens API returned empty data")
+          if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+              raise ValueError("QDII Lens API returned an invalid data structure")
+          rows = data["data"]
+          if len(rows) < 2000:
+              raise ValueError(f"Insufficient 513100 history: {len(rows)} records")
+
+          dates = [row.get("trading_date") for row in rows]
+          if any(not value for value in dates):
+              raise ValueError("513100 history contains a row without trading_date")
+          if len(dates) != len(set(dates)):
+              raise ValueError("513100 history contains duplicate trading dates")
+          if dates != sorted(dates):
+              raise ValueError("513100 history is not sorted by trading_date")
 
           output = Path("data/513100-premium-history.json")
+          previous_rows = []
+          if output.exists():
+              previous = json.loads(output.read_text(encoding="utf-8"))
+              previous_rows = previous.get("data", [])
+              previous_dates = {row["trading_date"] for row in previous_rows}
+              missing = sorted(previous_dates - set(dates))
+              if missing:
+                  raise ValueError(
+                      "513100 history lost previously stored dates: "
+                      + ", ".join(missing[:20])
+                  )
+              if previous_rows and dates[-1] < previous_rows[-1]["trading_date"]:
+                  raise ValueError("513100 history latest date regressed")
+
           output.parent.mkdir(parents=True, exist_ok=True)
-          output.write_text(
+          temp_output = output.with_suffix(output.suffix + ".tmp")
+          temp_output.write_text(
               json.dumps(data, ensure_ascii=False, indent=2),
               encoding="utf-8"
           )
+          temp_output.replace(output)
 
-          print(f"Saved {output}; response size: {len(raw)} bytes")
+          print(f"Saved {output}; records={len(rows)}; latest={dates[-1]}; "
+                f"new_dates={len(set(dates) - previous_dates) if previous_rows else len(dates)}; "
+                f"response_bytes={len(raw)}")
           PY
 
 
@@ -125,12 +154,29 @@ jobs:
           rows.sort(key=lambda x: x["date"])
 
           unique = {row["date"]: row for row in rows}
+          if len(unique) != len(rows):
+              raise ValueError("Yahoo Finance returned duplicate Nasdaq-100 dates")
           rows = sorted(unique.values(), key=lambda x: x["date"])
 
           if len(rows) < 5000:
               raise ValueError(
                   f"Insufficient history: {len(rows)} records"
               )
+
+          output = Path("data/nasdaq100-index-history.json")
+          previous_rows = []
+          if output.exists():
+              previous = json.loads(output.read_text(encoding="utf-8"))
+              previous_rows = previous.get("data", [])
+              previous_dates = {row["date"] for row in previous_rows}
+              missing = sorted(previous_dates - {row["date"] for row in rows})
+              if missing:
+                  raise ValueError(
+                      "Nasdaq-100 history lost previously stored dates: "
+                      + ", ".join(missing[:20])
+                  )
+              if previous_rows and rows[-1]["date"] < previous_rows[-1]["date"]:
+                  raise ValueError("Nasdaq-100 history latest date regressed")
 
           payload = {
               "symbol": "^NDX",
@@ -146,13 +192,13 @@ jobs:
               "data": rows
           }
 
-          output = Path("data/nasdaq100-index-history.json")
           output.parent.mkdir(parents=True, exist_ok=True)
-
-          output.write_text(
+          temp_output = output.with_suffix(output.suffix + ".tmp")
+          temp_output.write_text(
               json.dumps(payload, ensure_ascii=False, indent=2),
               encoding="utf-8"
           )
+          temp_output.replace(output)
 
           print("Nasdaq-100 history saved successfully")
           print("Records:", len(rows))
