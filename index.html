@@ -121,6 +121,12 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div><label>持仓均价（元）</label><input id="cost" type="number" value="2.192" step="0.001"></div>
 <div><label>513100 当前场内价格（元）</label><input id="price" type="number" placeholder="手动填写" step="0.001"></div>
 <div><label>513100 参考NAV（元）</label><input id="nav" type="number" placeholder="手动填写" step="0.001"></div>
+<div><label>NAV对应日期</label><input id="navDate" type="date"></div>
+<div><label>NAV首次公开时间（本地时间）</label><input id="navPublishedAt" type="datetime-local"></div>
+<div><label>NAV数据类型</label><select id="navType"><option value="">请选择</option><option value="官方日度基金NAV">官方日度基金NAV</option><option value="盘中估算NAV/iNAV">盘中估算NAV/iNAV</option><option value="第三方估值/其他">第三方估值/其他</option></select></div>
+<div><label>NAV来源（基金公告/官网/其他）</label><input id="navSource" type="text" placeholder="填写可追溯来源"></div>
+<div><label>513100价格对应时间（本地时间）</label><input id="priceTime" type="datetime-local"></div>
+<div><label>场内价格来源</label><input id="priceSource" type="text" placeholder="例如腾讯行情接口或券商行情"></div>
 <div><label>纳指100阶段高点（指数点位）</label><input id="ndxPeak" type="number" placeholder="手动填写" step="0.01"></div>
 <div><label>纳指100当前点位</label><input id="ndxNow" type="number" placeholder="手动填写" step="0.01"></div>
 <div><label>513100 NAV阶段高点（元）</label><input id="navPeak" type="number" placeholder="手动填写" step="0.001"></div>
@@ -128,6 +134,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div><label>目标底仓预算（元）</label><input id="core" type="number" value="1000000" step="10000"></div>
 </div>
 <div class="row"><span>估算溢价率</span><strong id="premium">待录入行情</strong></div>
+<div class="row"><span>NAV/价格时点核验</span><strong id="premiumTiming">待录入</strong></div>
 
 <div class="row"><span>溢价风险等级</span><strong id="premiumStatus">待录入行情</strong></div>
 
@@ -200,7 +207,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const ids=['mv','shares','cost','price','nav','cash','core','peak','ndxPeak','ndxNow','navPeak'];
+const ids=['mv','shares','cost','price','nav','navDate','navPublishedAt','navType','navSource','priceTime','priceSource','cash','core','peak','ndxPeak','ndxNow','navPeak'];
 function val(id){return Number($(id).value)||0}
 function money(n){return Number(n).toLocaleString('zh-CN',{maximumFractionDigits:0})}
 function fetchTencentPrice(){
@@ -232,6 +239,9 @@ function fetchTencentPrice(){
     }
 
 $('price').value=price.toFixed(3);
+const quoteAt=new Date();
+$('priceTime').value=new Date(quoteAt.getTime()-quoteAt.getTimezoneOffset()*60000).toISOString().slice(0,16);
+$('priceSource').value='腾讯行情接口（qt.gtimg.cn）';
 calc();
 status.textContent='获取成功：'+price.toFixed(3)+' 元';
 $('quoteTime').textContent='本机获取时间：'+new Date().toLocaleString('zh-CN');
@@ -255,11 +265,35 @@ function calc(){
  $('pnl').textContent=pnl===null?'需录入实际份额':(pnl>=0?'+':'')+money(pnl);
  $('pnl').className='metric '+(pnl===null?'':pnl>=0?'good':'bad');
  $('livepnl').textContent=pnl===null?'需录入实际持有份额、当前价格和成本价':(pnl>=0?'+':'')+money(pnl)+' 元（'+(pnlRate>=0?'+':'')+pnlRate.toFixed(2)+'%）';
- const prem=p&&nav?(p/nav-1)*100:null;
+ const premRaw=p>0&&nav>0?(p/nav-1)*100:null;
+ const priceTime=$('priceTime').value;
+ const navDate=$('navDate').value;
+ const navPublishedAt=$('navPublishedAt').value;
+ const navType=$('navType').value;
+ const navSource=$('navSource').value.trim();
+ const priceSource=$('priceSource').value.trim();
+ let timingMessage='缺少必要字段：请补齐NAV日期、首次公开时间、类型、来源，以及场内价格时间和来源';
+ let timingValid=false;
+ if(priceTime&&navDate&&navPublishedAt&&navType&&navSource&&priceSource){
+   const pt=new Date(priceTime), nt=new Date(navPublishedAt);
+   if(!Number.isFinite(pt.getTime())||!Number.isFinite(nt.getTime())){
+     timingMessage='时间格式无效，溢价不可可靠判断';
+   }else if(navDate!==priceTime.slice(0,10)){
+     timingMessage='NAV日期与场内价格日期不同：跨日参考值，不作为可靠溢价判断';
+   }else if(nt.getTime()>pt.getTime()){
+     timingMessage='NAV首次公开时间晚于场内价格时点：存在未来信息，禁止用于该时点溢价判断';
+   }else{
+     timingValid=true;
+     timingMessage='字段齐全且公开时间不晚于价格时点；仍需人工确认NAV估值基准与场内交易时点一致';
+   }
+ }
+ const prem=timingValid?premRaw:null;
+ $('premiumTiming').textContent=timingMessage;
+ $('premiumTiming').className=timingValid?'':'bad';
+ $('premium').textContent=premRaw===null?'待录入行情':timingValid?premRaw.toFixed(2)+'%（时点字段通过）':'未核验算术差值 '+premRaw.toFixed(2)+'%';
+ $('premium').className=timingValid?'':'bad';
 
-$('premium').textContent=prem===null?'待录入行情':prem.toFixed(2)+'%';
-
-let premiumStatus='待录入行情', premiumClass='';
+let premiumStatus=premRaw===null?'待录入行情':'时点未通过核验，不判断溢价', premiumClass=premRaw===null?'':'bad';
 if(prem!==null){
   if(prem<2){
     premiumStatus='相对可控';
@@ -311,7 +345,7 @@ if(dd===null){
 $('executionGate').textContent=gate;
 $('executionGate').className=gateClass;
 
-let premiumGate='待录入净值',premiumGateClass='bad';
+let premiumGate=premRaw===null?'待录入NAV': 'NAV/价格时点未通过核验，溢价不可可靠判断',premiumGateClass='bad';
 
 if(prem!==null){
   if(prem>=10){
@@ -351,7 +385,7 @@ if(dd===null){
 }else{
   const amountByTier={10:100000,15:150000,20:200000,25:250000,30:300000};
   const tierText=triggered.map(t=>'-'+t+'%（'+money(amountByTier[t])+'元）').join('、');
-  addDecision='场内价格已触发：'+tierText+'。溢价提示：'+(prem===null?'净值未录入，溢价待核验':premiumGate+'；该提示不改变五档档位和金额')+'。执行前请人工复核。';
+  addDecision='场内价格已触发：'+tierText+'。溢价提示：'+(prem===null?'NAV/价格时点未通过核验，溢价不可可靠判断':premiumGate+'；该提示不改变五档档位和金额')+'。执行前请人工复核。';
   addDecisionClass=(prem!==null&&prem>=5)?'bad':'good';
 }
 $('homeAddDecision').textContent=addDecision;
