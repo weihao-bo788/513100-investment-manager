@@ -217,7 +217,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <li>本工具仅用于记录和情景测算，不构成投资建议，也不提供自动交易或自动推送。</li>
 </ul>
 </section>
-<footer>513100 投资管家 · 本地网页工具 · 数据由用户自行维护</footer>
+<footer>513100 投资管家 · 本地网页工具 · PWA 更新测试版本 v4 · 数据由用户自行维护</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -622,5 +622,5 @@ function resetChecks(){
 }
 ids.forEach(id=>$(id).addEventListener('input',calc));buildChecks();load();
 loadMonitor();loadTierExecutions();calc();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(reg=>reg.update()).catch(()=>{});
 </script></body></html>
