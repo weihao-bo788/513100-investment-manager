@@ -434,7 +434,7 @@ $('levels').innerHTML=tiers.map((t,i)=>{
     <td>${peak>0?(peak*(1-t/100)).toFixed(3)+' 元':'—'}</td>
     <td>${money(amounts[i])} 元</td>
     <td class="${isTriggered?'good':''}">${isTriggered?'已触发':'未触发'}</td>
-    <td><label style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${isExecuted?'checked':''} onchange="setTierExecuted(${t},this.checked)">已成交</label><input aria-label="-${t}%实际成交金额" type="number" min="0" step="1000" value="${isExecuted?actualAmount:''}" placeholder="成交金额" style="min-width:95px;padding:6px;font-size:13px" onchange="setTierAmount(${t},this.value)"></td>
+    <td><label style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${isExecuted?'checked':''} onchange="setTierExecuted(${t},this.checked)">已成交</label><small class="muted">${isExecuted&&rec.executedAt?new Date(rec.executedAt).toLocaleString('zh-CN'):''}</small><input aria-label="-${t}%实际成交金额" type="number" min="0" step="1000" value="${isExecuted?actualAmount:''}" placeholder="成交金额" style="min-width:95px;padding:6px;font-size:13px" onchange="setTierAmount(${t},this.value)"></td>
     <td class="${remaining<0?'bad':'good'}">${remaining>=0?money(remaining)+' 元':'不足 '+money(-remaining)+' 元'}</td>
   </tr>`;
 }).join('');
@@ -453,7 +453,7 @@ function readTierExecutions(){
   const copy={};
   Object.keys(tierExecutions).forEach(key=>{
     const rec=tierExecutions[key]||{};
-    copy[key]={executed:rec.executed===true,amount:Math.max(0,Number(rec.amount)||0)};
+    copy[key]={executed:rec.executed===true,amount:Math.max(0,Number(rec.amount)||0),executedAt:typeof rec.executedAt==='string'?rec.executedAt:''};
   });
   return copy;
 }
@@ -463,7 +463,7 @@ function writeTierExecutions(data){
     [10,15,20,25,30].forEach(t=>{
       const rec=data[t];
       if(rec&&typeof rec==='object'){
-        tierExecutions[t]={executed:rec.executed===true,amount:Math.max(0,Number(rec.amount)||tierPlanAmounts[t])};
+        tierExecutions[t]={executed:rec.executed===true,amount:Math.max(0,Number(rec.amount)||tierPlanAmounts[t]),executedAt:typeof rec.executedAt==='string'?rec.executedAt:''};
       }
     });
   }
@@ -473,6 +473,7 @@ function setTierExecuted(t,checked){
   const rec=tierExecutions[t]||{executed:false,amount:tierPlanAmounts[t]};
   rec.executed=checked===true;
   if(rec.executed&&!(Number(rec.amount)>0))rec.amount=tierPlanAmounts[t];
+  rec.executedAt=rec.executed?new Date().toISOString():'';
   tierExecutions[t]=rec;
   localStorage.setItem('513100-tier-executions',JSON.stringify(readTierExecutions()));
   calc();
