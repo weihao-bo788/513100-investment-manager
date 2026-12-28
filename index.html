@@ -421,41 +421,123 @@ $('cashAfterPlan').className=after>=0?'good':'bad';
 }
 const monitorIds = ['mRisk','mPremium','m160213','m513100'];
 
-function saveMonitor(){
-  const data = {};
-  monitorIds.forEach(id => {
-    data[id] = $(id).value;
+function readMonitor(){
+  const data={};
+  monitorIds.forEach(id=>{data[id]=$(id).value;});
+  data.time=$('monitorTime').textContent==='尚未记录'?'':$('monitorTime').textContent;
+  return data;
+}
+function writeMonitor(data){
+  monitorIds.forEach(id=>{
+    if(typeof data[id]==='string') $(id).value=data[id];
   });
-  data.time = new Date().toLocaleString('zh-CN');
-  localStorage.setItem('513100-monitor', JSON.stringify(data));
-  $('monitorTime').textContent = data.time;
+  $('monitorTime').textContent=data.time||'尚未记录';
+}
+function saveMonitor(){
+  const data=readMonitor();
+  data.time=new Date().toLocaleString('zh-CN');
+  $('monitorTime').textContent=data.time;
+  localStorage.setItem('513100-monitor',JSON.stringify(data));
   alert('监控状态已保存');
 }
-
 function loadMonitor(){
-  try {
-    const data = JSON.parse(localStorage.getItem('513100-monitor') || '{}');
-    monitorIds.forEach(id => {
-      if(data[id]) $(id).value = data[id];
-    });
-    $('monitorTime').textContent = data.time || '尚未记录';
-  } catch(e) {}
+  try{
+    const data=JSON.parse(localStorage.getItem('513100-monitor')||'{}');
+    writeMonitor(data);
+  }catch(e){}
 }
-
 function resetMonitor(){
-  monitorIds.forEach(id => {
-    $(id).selectedIndex = 0;
-  });
+  monitorIds.forEach(id=>{$(id).selectedIndex=0;});
   localStorage.removeItem('513100-monitor');
-  $('monitorTime').textContent = '尚未记录';
+  $('monitorTime').textContent='尚未记录';
 }
-function save(){const d={};ids.forEach(id=>d[id]=$(id).value);localStorage.setItem('513100-manager',JSON.stringify(d));alert('已保存在本设备浏览器。');calc()}
-function load(){try{const d=JSON.parse(localStorage.getItem('513100-manager')||'{}');ids.forEach(id=>{if(d[id]!==undefined)$(id).value=d[id]})}catch(e){}calc()}
-function exportData(){const d={};ids.forEach(id=>d[id]=$(id).value);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='513100投资管家备份.json';a.click();URL.revokeObjectURL(a.href)}
-function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);ids.forEach(id=>{if(d[id]!==undefined)$(id).value=d[id]});save()}catch(err){alert('文件格式不正确')}};r.readAsText(f)}
+function readFormData(){
+  const data={};
+  ids.forEach(id=>{data[id]=$(id).value;});
+  return data;
+}
+function writeFormData(data){
+  ids.forEach(id=>{
+    if(data[id]!==undefined && $(id)) $(id).value=data[id];
+  });
+}
+function readChecks(){
+  return Array.from(document.querySelectorAll('[data-task]')).map(el=>!!el.checked);
+}
+function writeChecks(values){
+  document.querySelectorAll('[data-task]').forEach((el,i)=>{
+    el.checked=Array.isArray(values)?values[i]===true:false;
+  });
+}
+function save(){
+  localStorage.setItem('513100-manager',JSON.stringify(readFormData()));
+  calc();
+  alert('已保存在本设备浏览器。');
+}
+function load(){
+  try{
+    const data=JSON.parse(localStorage.getItem('513100-manager')||'{}');
+    writeFormData(data);
+  }catch(e){}
+  calc();
+}
+function exportData(){
+  const backup={
+    schemaVersion:2,
+    exportedAt:new Date().toISOString(),
+    formData:readFormData(),
+    monitor:readMonitor(),
+    weeklyChecks:readChecks()
+  };
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='513100投资管家完整备份.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function importData(e){
+  const file=e.target.files&&e.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const backup=JSON.parse(reader.result);
+      const isV2=backup&&backup.schemaVersion===2&&backup.formData&&typeof backup.formData==='object';
+      // 兼容旧版仅包含表单字段的平铺JSON备份。
+      const formData=isV2?backup.formData:backup;
+      if(!formData||typeof formData!=='object'||Array.isArray(formData)) throw new Error('invalid backup');
+      writeFormData(formData);
+      localStorage.setItem('513100-manager',JSON.stringify(readFormData()));
+      if(isV2){
+        const monitor=backup.monitor&&typeof backup.monitor==='object'?backup.monitor:{};
+        writeMonitor(monitor);
+        localStorage.setItem('513100-monitor',JSON.stringify(monitor));
+        writeChecks(backup.weeklyChecks);
+      }
+      calc();
+      alert(isV2?'完整备份导入成功：持仓行情、监控状态和每周清单已恢复。':'旧版备份导入成功：已恢复持仓与行情字段；旧版不含监控状态和每周清单，请重新核对。');
+    }catch(err){
+      alert('备份文件格式不正确，未能导入。');
+    }finally{
+      e.target.value='';
+    }
+  };
+  reader.readAsText(file);
+}
 const tasks=['核对513100场内价格与参考净值，记录溢价率','查看基金管理人公告、额度及申购状态','检查纳指100周线趋势与阶段回撤','检查美元兑人民币汇率变化','检查组合中纳指资产占比是否超出计划','确认未来 6–12 个月现金需求与备用金','复核加仓是否同时满足价格与溢价纪律'];
-function buildChecks(){ $('checks').innerHTML=tasks.map((t,i)=>`<label style="display:flex;gap:9px;align-items:center"><input type="checkbox" style="width:18px;height:18px" data-task="${i}">${t}</label>`).join('')}
-function resetChecks(){document.querySelectorAll('[data-task]').forEach(x=>x.checked=false)}
+function buildChecks(){
+  $('checks').innerHTML=tasks.map((t,i)=>`<label style="display:flex;gap:9px;align-items:center"><input type="checkbox" style="width:18px;height:18px" data-task="${i}">${t}</label>`).join('');
+  document.querySelectorAll('[data-task]').forEach(el=>{
+    el.addEventListener('change',()=>localStorage.setItem('513100-weekly-checks',JSON.stringify(readChecks())));
+  });
+  try{writeChecks(JSON.parse(localStorage.getItem('513100-weekly-checks')||'[]'));}catch(e){}
+}
+function resetChecks(){
+  writeChecks([]);
+  localStorage.setItem('513100-weekly-checks',JSON.stringify(readChecks()));
+}
 ids.forEach(id=>$(id).addEventListener('input',calc));buildChecks();load();
 loadMonitor();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
