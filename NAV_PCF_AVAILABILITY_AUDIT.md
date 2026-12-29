@@ -3686,3 +3686,75 @@ QDII Lens 方法论页面明确说明：
 下一步应通过可执行 HTTP 客户端或站点维护者提供的 OpenAPI schema / 513100 脱敏样例响应，取得实际响应体后再完成字段核验。若仍无法取得，则将 QDII Lens 继续限定为净值数值及来源交叉核验用途，不作为逐日历史可用时间的已验证证据。
 
 **正式回测仍暂停；本阶段缩小了接口与方法论层面的不确定性，但没有取得足以通过 NAV availability 审计的逐条时间字段。**
+
+
+
+## 99. QDII Lens MCP 与公开 Agent Skill 的接口覆盖复核（2026-12-29）
+
+本阶段沿 QDII Lens 官方 `llms.txt` 提供的 MCP 接入线索，检查公开 MCP 工具清单及官方 Agent Skill 配套代码，判断能否借助该通道取得 NAV 历史逐条时间字段。
+
+### 99.1 官方 MCP 接入信息
+
+QDII Lens 官方 `llms.txt` 给出 Streamable HTTP MCP 地址：
+`https://qdiilens.com/api/mcp`
+
+并列出 7 个只读工具：
+- `list_indices`
+- `get_etf_premium_rankings`
+- `get_fund_detail`
+- `calculate_etf_switch`
+- `get_subscription_changes`
+- `get_index_analysis_summary`
+- `get_daily_briefing`
+
+该清单未列出 NAV 历史专用工具。官方 API 文档另列有 REST `GET /v1/funds/{code}/nav-history`，但其页面只描述“单位净值历史”，没有展开该端点逐条记录的响应字段。
+
+来源：
+- `https://qdiilens.com/llms.txt`
+- `https://qdiilens.com/api-docs`
+- `https://qdiilens.com/mcp`
+
+### 99.2 官方公开 Agent Skill 代码复核
+
+检查公开仓库：
+`https://github.com/milesqi88/qdiilens-agent-skill`
+
+已读取：
+- `README.md`
+- `SKILL.md`
+- `scripts/daily_qdii_briefing.py`
+
+结果：
+- Skill 的工具清单与官方列出的 7 个 MCP 工具一致；
+- 配套 Python 脚本通过 JSON-RPC 调用 `get_daily_briefing`、`get_etf_premium_rankings` 和 `calculate_etf_switch`；
+- 该 Skill 与日报脚本没有调用 NAV 历史 REST endpoint，也没有提供 NAV 历史响应 schema 或历史逐条时间字段样例。
+
+因此，这个公开客户端仓库可用于确认 MCP 的接入方式和已公开工具范围，但不能补足 NAV 历史字段证据。
+
+### 99.3 OpenAPI 文档可见范围
+
+API 文档正文再次确认：
+- `GET /v1/funds/{code}/nav-history` 是 NAV 历史端点；
+- 所有数据接口外层包含 `data` 与 `meta`，其中 `meta.as_of` 是本站数据时点；
+- 文档没有给出 NAV 历史 `data` 数组内每条记录的字段定义。
+
+OpenAPI JSON 下载链接虽在文档中公开，但当前读取工具仍只返回 JSON 资源的空内容，无法检查 `paths` 下该 endpoint 的 response schema。不能将外层 `meta.as_of` 误认为每条历史 NAV 的采集时间：它只代表响应/站点数据时点，除非 schema 明确证明另有逐条时间字段。
+
+来源：
+`https://qdiilens.com/api-docs`
+`https://qdiilens.com/v1/openapi.json`
+
+### 99.4 阶段结论
+
+新增确认：
+1. QDII Lens MCP 当前公开的 7 个工具中没有 NAV 历史专用工具；
+2. 官方 Agent Skill 和日报脚本未覆盖 NAV 历史 endpoint；
+3. REST NAV 历史 endpoint 仍存在，但逐条响应字段 schema 未能从公开文档读取；
+4. `meta.as_of` 是接口数据时点，不能直接当作每条历史 NAV 的首次采集或首次公开时间。
+
+仍需取得：
+- NAV 历史 endpoint 的真实 JSON 响应；
+- OpenAPI 对该 endpoint 的完整 response schema；
+- 若接口确有逐条 `fetched_at`、`published_at` 或回补标志，需用513100真实响应核验字段覆盖率、空值比例及历史回补行为。
+
+**正式回测仍暂停。** 在取得上述原始响应前，QDII Lens 仍只能作为 NAV 数值/来源交叉验证候选，不能作为已验证的逐日历史可用时间证据。
