@@ -3758,3 +3758,45 @@ OpenAPI JSON 下载链接虽在文档中公开，但当前读取工具仍只返�
 - 若接口确有逐条 `fetched_at`、`published_at` 或回补标志，需用513100真实响应核验字段覆盖率、空值比例及历史回补行为。
 
 **正式回测仍暂停。** 在取得上述原始响应前，QDII Lens 仍只能作为 NAV 数值/来源交叉验证候选，不能作为已验证的逐日历史可用时间证据。
+
+
+## 100. QDII Lens 数据 API 官方契约页面再次核验（2026-12-29）
+
+本阶段直接打开 QDII Lens 的 MCP 接入页与数据 API 页面，并沿页面链接访问 OpenAPI JSON，补充核对接口范围、时间字段总则及机器契约可访问性。
+
+### 100.1 数据 API 页面确认 NAV history 路径
+
+官方 API 页面明确列出：
+- `GET /v1/funds/{code}/nav`：最新单位净值；
+- `GET /v1/funds/{code}/nav-history`：单位净值历史；
+- `GET /v1/funds/{code}/premium-history`：折溢价历史。
+
+页面称 OpenAPI 3.1 JSON 是机器可读的完整契约，但页面正文对 NAV history 只给出用途说明，没有展开响应数组中每条 NAV 记录的属性。
+
+### 100.2 通用时间字段约定不能替代 NAV 逐条 schema
+
+API 页面说明：
+- 所有数据端点外层包含 `data` 与 `meta`；
+- `meta.as_of` 为本站数据时点（上海时间）；
+- 时间戳保留接口时区，日期使用 YYYY-MM-DD；
+- 净值估值日与公布存在滞后，页面会标注估值日。
+
+这些是通用响应/时间口径，并未说明 NAV history 每条记录是否具有 `published_at`、`fetched_at`、`first_seen_at`、`backfilled` 等属性。因此仍不能由通用 `meta.as_of` 推导每条历史净值的首次公开或首次采集时间。
+
+### 100.3 OpenAPI JSON 实际访问结果
+
+从官方 API 文档页面点击 OpenAPI 3.1 JSON 链接后，浏览工具识别到资源：
+`https://qdiilens.com/v1/openapi.json`
+
+但工具仅返回 application/json 资源的一行空内容，未暴露 JSON 文本，也无法读取 `/v1/funds/{code}/nav-history` 的 response schema。此前直接读取该 JSON 的尝试也未能取得正文。
+
+### 100.4 结论与下一步
+
+本轮强化了 endpoint 路径、通用时间约定及 OpenAPI 资源存在性的证据，但没有增加 NAV 历史逐条时间字段的实证。
+
+下一步仍需通过可执行 HTTP 客户端取得真实 513100 NAV-history JSON，或由维护者提供该接口的 OpenAPI schema 与脱敏样例。若公开端点持续无法读取，拟向维护者询问时应明确请求：
+1. 当前 OpenAPI 中 `GET /v1/funds/{code}/nav-history` 的完整 response schema；
+2. 513100 一小段脱敏响应样例（保留字段名、时间格式与 null 值）；
+3. 是否存在逐条来源公布时间、本站首次采集时间、历史回补标志及修订时间；这些字段的定义与历史覆盖起点。
+
+**正式回测继续暂停。** 本轮没有取得新的可用时间证据，不修改任何历史 NAV 的可用时间认定。
