@@ -558,14 +558,25 @@ function writeMonitor(data){
   }
   $('monitorTime').textContent=data.time||'尚未记录';
 }
+function escapeMonitorText(value){
+  return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
 function renderMonitorHistory(){
   let history=[];
   try{history=JSON.parse(localStorage.getItem('513100-monitor-history')||'[]');}catch(e){}
   const box=$('monitorHistory');
   if(!history.length){box.textContent='暂无历史记录';return;}
-  box.innerHTML=history.slice().reverse().map((entry)=> {
-    const rows=entry.items.map(item=>'<div style="margin:6px 0"><strong>'+item.label+'</strong>：'+item.status+'；核验日期：'+(item.date||'未填写')+(item.source?'；<a href="'+item.source.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" target="_blank" rel="noopener">查看来源</a>':'；来源未填写')+'</div>').join('');
-    return '<div class="notice" style="margin:8px 0"><strong>保存时间：'+entry.savedAt+'</strong>'+rows+'</div>';
+  box.innerHTML=history.slice().reverse().map(entry=>{
+    const rows=(Array.isArray(entry.items)?entry.items:[]).map(item=>{
+      const rawSource=String(item.source||'');
+      let sourceLink='';
+      try{
+        const parsed=new URL(rawSource);
+        if(parsed.protocol==='https:'||parsed.protocol==='http:') sourceLink='；<a href="'+escapeMonitorText(parsed.href)+'" target="_blank" rel="noopener noreferrer">查看来源</a>';
+      }catch(e){}
+      return '<div style="margin:6px 0"><strong>'+escapeMonitorText(item.label)+'</strong>：'+escapeMonitorText(item.status)+'；核验日期：'+escapeMonitorText(item.date||'未填写')+(sourceLink||'；来源未填写或链接无效')+'</div>';
+    }).join('');
+    return '<div class="notice" style="margin:8px 0"><strong>保存时间：'+escapeMonitorText(entry.savedAt)+'</strong>'+rows+'</div>';
   }).join('');
 }
 function saveMonitor(){
