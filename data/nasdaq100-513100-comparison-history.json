@@ -2,10 +2,10 @@
   "name": "Nasdaq-100 and 513100 aligned comparison history",
   "version": 1,
   "sample_start": "2013-05-15",
-  "sample_end": "2026-12-18",
-  "record_count": 3192,
-  "fx_matched_count": 3150,
-  "fx_missing_count": 42,
+  "sample_end": "2026-12-28",
+  "record_count": 3197,
+  "fx_matched_count": 3159,
+  "fx_missing_count": 38,
   "sources": {
     "513100": "data/513100-premium-history.json",
     "nasdaq100": "data/nasdaq100-index-history.json",
@@ -16,7 +16,7 @@
   "fx_note": "FRED DEXCHUS is a New York noon USD/CNY observation, not the Nasdaq closing-time exchange rate.",
   "nav_warning": "Raw NAV is preserved for reference. Do not assume same-day NAV was available at the ETF trading time. Backtests must use only the latest NAV published by the trade time.",
   "premium_warning": "Source premium fields are preserved as reported and are not automatically treated as executable real-time premium.",
-  "generated_at_utc": "2026-12-21T11:19:08.751482+00:00",
+  "generated_at_utc": "2026-12-29T08:21:46.117490+00:00",
   "data": [
     {
       "date": "2013-05-15",
@@ -44646,9 +44646,9 @@
       "indicative_premium_pct": 18.9447,
       "513100_quality_status": "fresh",
       "nasdaq100_close": 25951.630859375,
-      "usd_cny_fred": null,
-      "fx_observation_date": null,
-      "fx_available": false
+      "usd_cny_fred": 6.695,
+      "fx_observation_date": "2026-12-14",
+      "fx_available": true
     },
     {
       "date": "2026-12-15",
@@ -44660,9 +44660,9 @@
       "indicative_premium_pct": 20.6071,
       "513100_quality_status": "fresh",
       "nasdaq100_close": 25728.48046875,
-      "usd_cny_fred": null,
-      "fx_observation_date": null,
-      "fx_available": false
+      "usd_cny_fred": 6.7004,
+      "fx_observation_date": "2026-12-15",
+      "fx_available": true
     },
     {
       "date": "2026-12-16",
@@ -44674,9 +44674,9 @@
       "indicative_premium_pct": 21.1963,
       "513100_quality_status": "fresh",
       "nasdaq100_close": 26252.6796875,
-      "usd_cny_fred": null,
-      "fx_observation_date": null,
-      "fx_available": false
+      "usd_cny_fred": 6.711,
+      "fx_observation_date": "2026-12-16",
+      "fx_available": true
     },
     {
       "date": "2026-12-17",
@@ -44688,20 +44688,90 @@
       "indicative_premium_pct": 20.1756,
       "513100_quality_status": "fresh",
       "nasdaq100_close": 27406.2890625,
-      "usd_cny_fred": null,
-      "fx_observation_date": null,
-      "fx_available": false
+      "usd_cny_fred": 6.7052,
+      "fx_observation_date": "2026-12-17",
+      "fx_available": true
     },
     {
       "date": "2026-12-18",
       "513100_close": 2.145,
-      "513100_nav": null,
-      "nav_valuation_date": null,
+      "513100_nav": 1.858,
+      "nav_valuation_date": "2026-12-18",
       "513100_iopv": 1.8316,
-      "official_nav_premium_pct": null,
+      "official_nav_premium_pct": 15.4467,
       "indicative_premium_pct": 17.1107,
       "513100_quality_status": "fresh",
       "nasdaq100_close": 27826.759765625,
+      "usd_cny_fred": 6.703,
+      "fx_observation_date": "2026-12-18",
+      "fx_available": true
+    },
+    {
+      "date": "2026-12-21",
+      "513100_close": 2.216,
+      "513100_nav": 1.8633,
+      "nav_valuation_date": "2026-12-21",
+      "513100_iopv": 1.8581,
+      "official_nav_premium_pct": 18.9288,
+      "indicative_premium_pct": 19.2616,
+      "513100_quality_status": "fresh",
+      "nasdaq100_close": 27897.919921875,
+      "usd_cny_fred": 6.706,
+      "fx_observation_date": "2026-12-21",
+      "fx_available": true
+    },
+    {
+      "date": "2026-12-22",
+      "513100_close": 2.21,
+      "513100_nav": 1.8381,
+      "nav_valuation_date": "2026-12-22",
+      "513100_iopv": 1.8636,
+      "official_nav_premium_pct": 20.2328,
+      "indicative_premium_pct": 18.5877,
+      "513100_quality_status": "fresh",
+      "nasdaq100_close": 27528.259765625,
+      "usd_cny_fred": 6.7065,
+      "fx_observation_date": "2026-12-22",
+      "fx_available": true
+    },
+    {
+      "date": "2026-12-23",
+      "513100_close": 2.21,
+      "513100_nav": 1.861,
+      "nav_valuation_date": "2026-12-23",
+      "513100_iopv": 1.838,
+      "official_nav_premium_pct": 18.7534,
+      "indicative_premium_pct": 20.2394,
+      "513100_quality_status": "fresh",
+      "nasdaq100_close": 27865.0390625,
+      "usd_cny_fred": 6.704,
+      "fx_observation_date": "2026-12-23",
+      "fx_available": true
+    },
+    {
+      "date": "2026-12-24",
+      "513100_close": 2.239,
+      "513100_nav": 1.869,
+      "nav_valuation_date": "2026-12-24",
+      "513100_iopv": 1.8612,
+      "official_nav_premium_pct": 19.7967,
+      "indicative_premium_pct": 20.2987,
+      "513100_quality_status": "fresh",
+      "nasdaq100_close": 28003.509765625,
+      "usd_cny_fred": 6.6785,
+      "fx_observation_date": "2026-12-24",
+      "fx_available": true
+    },
+    {
+      "date": "2026-12-28",
+      "513100_close": 2.208,
+      "513100_nav": null,
+      "nav_valuation_date": null,
+      "513100_iopv": 1.868,
+      "official_nav_premium_pct": null,
+      "indicative_premium_pct": 18.2013,
+      "513100_quality_status": "fresh",
+      "nasdaq100_close": 27924.630859375,
       "usd_cny_fred": null,
       "fx_observation_date": null,
       "fx_available": false

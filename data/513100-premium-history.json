@@ -32573,26 +32573,86 @@
     {
       "trading_date": "2026-12-18",
       "close_price": 2.145,
-      "nav": null,
+      "nav": 1.858,
       "iopv": 1.8316,
       "indicative_premium_pct": 17.1107,
-      "official_nav_premium_pct": null,
-      "nav_valuation_date": null,
+      "official_nav_premium_pct": 15.4467,
+      "nav_valuation_date": "2026-12-18",
       "quality_status": "fresh"
     },
     {
       "trading_date": "2026-12-21",
       "close_price": 2.216,
-      "nav": null,
+      "nav": 1.8633,
       "iopv": 1.8581,
       "indicative_premium_pct": 19.2616,
+      "official_nav_premium_pct": 18.9288,
+      "nav_valuation_date": "2026-12-21",
+      "quality_status": "fresh"
+    },
+    {
+      "trading_date": "2026-12-22",
+      "close_price": 2.21,
+      "nav": 1.8381,
+      "iopv": 1.8636,
+      "indicative_premium_pct": 18.5877,
+      "official_nav_premium_pct": 20.2328,
+      "nav_valuation_date": "2026-12-22",
+      "quality_status": "fresh"
+    },
+    {
+      "trading_date": "2026-12-23",
+      "close_price": 2.21,
+      "nav": 1.861,
+      "iopv": 1.838,
+      "indicative_premium_pct": 20.2394,
+      "official_nav_premium_pct": 18.7534,
+      "nav_valuation_date": "2026-12-23",
+      "quality_status": "fresh"
+    },
+    {
+      "trading_date": "2026-12-24",
+      "close_price": 2.239,
+      "nav": 1.869,
+      "iopv": 1.8612,
+      "indicative_premium_pct": 20.2987,
+      "official_nav_premium_pct": 19.7967,
+      "nav_valuation_date": "2026-12-24",
+      "quality_status": "fresh"
+    },
+    {
+      "trading_date": "2026-12-25",
+      "close_price": 2.249,
+      "nav": 1.8681,
+      "iopv": 1.8691,
+      "indicative_premium_pct": 20.3253,
+      "official_nav_premium_pct": 20.3897,
+      "nav_valuation_date": "2026-12-25",
+      "quality_status": "fresh"
+    },
+    {
+      "trading_date": "2026-12-28",
+      "close_price": 2.208,
+      "nav": null,
+      "iopv": 1.868,
+      "indicative_premium_pct": 18.2013,
+      "official_nav_premium_pct": null,
+      "nav_valuation_date": null,
+      "quality_status": "fresh"
+    },
+    {
+      "trading_date": "2026-12-29",
+      "close_price": 2.225,
+      "nav": null,
+      "iopv": 1.8632,
+      "indicative_premium_pct": 19.4182,
       "official_nav_premium_pct": null,
       "nav_valuation_date": null,
       "quality_status": "fresh"
     }
   ],
   "meta": {
-    "as_of": "2026-12-21T18:05:03.838623+08:00",
+    "as_of": "2026-12-29T15:35:00.016388+08:00",
     "is_mock": false,
     "disclaimer": "数据仅供参考，可能延迟或有误；申购与交易以基金管理人和销售机构的最终规则为准。"
   }

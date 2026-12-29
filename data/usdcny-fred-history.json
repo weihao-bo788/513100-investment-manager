@@ -5,10 +5,10 @@
   "source_url": "https://fred.stlouisfed.org/series/DEXCHUS",
   "frequency": "daily",
   "start_date": "2013-05-15",
-  "latest_date": "2026-12-11",
-  "record_count": 3393,
+  "latest_date": "2026-12-24",
+  "record_count": 3402,
   "note": "Daily CNY per USD, quoted at noon New York time; not Nasdaq closing-time FX.",
-  "fetched_at_utc": "2026-12-21T11:19:08.688214+00:00",
+  "fetched_at_utc": "2026-12-29T08:21:46.031876+00:00",
   "data": [
     {
       "date": "2013-05-15",
@@ -13581,6 +13581,42 @@
     {
       "date": "2026-12-11",
       "value": 6.6808
+    },
+    {
+      "date": "2026-12-14",
+      "value": 6.695
+    },
+    {
+      "date": "2026-12-15",
+      "value": 6.7004
+    },
+    {
+      "date": "2026-12-16",
+      "value": 6.711
+    },
+    {
+      "date": "2026-12-17",
+      "value": 6.7052
+    },
+    {
+      "date": "2026-12-18",
+      "value": 6.703
+    },
+    {
+      "date": "2026-12-21",
+      "value": 6.706
+    },
+    {
+      "date": "2026-12-22",
+      "value": 6.7065
+    },
+    {
+      "date": "2026-12-23",
+      "value": 6.704
+    },
+    {
+      "date": "2026-12-24",
+      "value": 6.6785
     }
   ]
 }
