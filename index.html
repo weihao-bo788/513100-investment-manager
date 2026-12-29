@@ -69,15 +69,28 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
   </div>
   <p class="muted">最近联网核验：2026-12-29。此日期为本次检查日期；如遇境外市场节假日，申购状态可能临时暂停，后续以国泰基金最新公告及销售渠道实际受理为准。</p>
 
-  <label>513100 场内交易及申赎状态</label>
+  <label>513100 二级市场交易状态</label>
   <select id="m513100">
     <option>待核验</option>
     <option>正常交易</option>
-    <option>交易异常或停牌</option>
-    <option>申购受限</option>
-    <option>赎回受限</option>
+    <option>临时停牌</option>
     <option>其他异常</option>
   </select>
+  <label>513100 一级市场申购赎回状态（PCF）</label>
+  <select id="m513100Primary">
+    <option>待核验</option>
+    <option selected>仅允许赎回</option>
+    <option>允许申购赎回</option>
+    <option>暂停申购和赎回</option>
+    <option>其他限制</option>
+  </select>
+  <div class="notice" style="margin-top:8px">
+    <strong>上交所官方PCF记录（最新清单：2026-12-28）</strong><br>
+    当前清单标示“仅允许赎回”；最小申购赎回单位50万份，单日累计申购上限250万份。注意：上限数字不代表当前开放申购，实际以“申购赎回的允许情况”为准。<br>
+    <a href="https://www.sse.com.cn/disclosure/fund/etflist/detail.shtml?fundid=513100" target="_blank" rel="noopener">查看513100上交所申购赎回清单（PCF）</a>
+    <br><a href="https://www.sse.com.cn/disclosure/fund/announcement/index.shtml" target="_blank" rel="noopener">查看上交所最新基金公告</a>
+  </div>
+  <p class="muted">最近核验：2026-12-29。上交所公告列表显示，513100于12月29日有二级市场溢价风险提示及临时停牌公告；当日停牌结束后的实时交易状态仍请以券商交易端为准。PCF网页清单通常于交易日上午8:30披露；若与8点后证通云盘文件不一致，以证通云盘文件为准。</p>
 
   <div class="row">
     <span>最近手动核验时间</span>
@@ -493,7 +506,7 @@ function loadTierExecutions(){
   try{writeTierExecutions(JSON.parse(localStorage.getItem('513100-tier-executions')||'{}'));}
   catch(e){writeTierExecutions({});}
 }
-const monitorIds = ['mRisk','mPremium','m160213','m513100'];
+const monitorIds = ['mRisk','mPremium','m160213','m513100','m513100Primary'];
 
 function readMonitor(){
   const data={};
@@ -505,6 +518,12 @@ function writeMonitor(data){
   monitorIds.forEach(id=>{
     if(typeof data[id]==='string') $(id).value=data[id];
   });
+  // 兼容旧版把交易状态与申赎状态混在一起的本地记录
+  if(!data.m513100Primary){
+    if(data.m513100==='申购受限') $('m513100Primary').value='仅允许赎回';
+    else if(data.m513100==='赎回受限') $('m513100Primary').value='允许申购赎回';
+    else if(data.m513100==='交易异常或停牌') $('m513100').value='临时停牌';
+  }
   $('monitorTime').textContent=data.time||'尚未记录';
 }
 function saveMonitor(){
