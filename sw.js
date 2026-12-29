@@ -1,4 +1,4 @@
-const CACHE = '513100-manager-v6';
+const CACHE = '513100-manager-v7';;
 const FILES = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
