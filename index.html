@@ -92,10 +92,37 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
   </div>
   <p class="muted">最近核验：2026-12-29。上交所公告列表显示，513100于12月29日有二级市场溢价风险提示及临时停牌公告；当日停牌结束后的实时交易状态仍请以券商交易端为准。PCF网页清单通常于交易日上午8:30披露；若与8点后证通云盘文件不一致，以证通云盘文件为准。</p>
 
+  <details class="notice" style="margin-top:12px">
+    <summary><strong>逐项核验留痕（展开填写）</strong></summary>
+    <p class="muted">每项填写实际核验日期和对应来源链接；状态本身就是核验结果。不要把公告发布日期当作核验日期。</p>
+    <label>纳指100重大风险｜核验日期</label>
+    <input id="mRiskDate" type="date">
+    <label>纳指100重大风险｜来源链接</label>
+    <input id="mRiskSource" type="url" placeholder="粘贴本次核验的来源网址">
+    <label>513100溢价风险｜核验日期</label>
+    <input id="mPremiumDate" type="date">
+    <label>513100溢价风险｜来源链接</label>
+    <input id="mPremiumSource" type="url" placeholder="粘贴本次核验的来源网址">
+    <label>160213场外申购｜核验日期</label>
+    <input id="m160213Date" type="date">
+    <label>160213场外申购｜来源链接</label>
+    <input id="m160213Source" type="url" placeholder="粘贴国泰基金公告或销售渠道网址">
+    <label>513100二级市场交易｜核验日期</label>
+    <input id="m513100Date" type="date">
+    <label>513100二级市场交易｜来源链接</label>
+    <input id="m513100Source" type="url" placeholder="粘贴上交所公告或券商行情来源">
+    <label>513100一级市场PCF｜核验日期</label>
+    <input id="m513100PrimaryDate" type="date">
+    <label>513100一级市场PCF｜来源链接</label>
+    <input id="m513100PrimarySource" type="url" placeholder="粘贴上交所PCF清单或证通云盘来源">
+  </details>
+
   <div class="row">
     <span>最近手动核验时间</span>
     <strong id="monitorTime">尚未记录</strong>
   </div>
+  <h3>历史核验记录</h3>
+  <div id="monitorHistory" class="muted">暂无历史记录</div>
 
   <div class="actions">
     <button onclick="saveMonitor()">保存监控状态</button>
@@ -507,15 +534,20 @@ function loadTierExecutions(){
   catch(e){writeTierExecutions({});}
 }
 const monitorIds = ['mRisk','mPremium','m160213','m513100','m513100Primary'];
+const monitorEvidenceIds = ['mRiskDate','mRiskSource','mPremiumDate','mPremiumSource','m160213Date','m160213Source','m513100Date','m513100Source','m513100PrimaryDate','m513100PrimarySource'];
 
 function readMonitor(){
   const data={};
   monitorIds.forEach(id=>{data[id]=$(id).value;});
+  monitorEvidenceIds.forEach(id=>{data[id]=$(id).value;});
   data.time=$('monitorTime').textContent==='尚未记录'?'':$('monitorTime').textContent;
   return data;
 }
 function writeMonitor(data){
   monitorIds.forEach(id=>{
+    if(typeof data[id]==='string') $(id).value=data[id];
+  });
+  monitorEvidenceIds.forEach(id=>{
     if(typeof data[id]==='string') $(id).value=data[id];
   });
   // 兼容旧版把交易状态与申赎状态混在一起的本地记录
@@ -526,23 +558,41 @@ function writeMonitor(data){
   }
   $('monitorTime').textContent=data.time||'尚未记录';
 }
+function renderMonitorHistory(){
+  let history=[];
+  try{history=JSON.parse(localStorage.getItem('513100-monitor-history')||'[]');}catch(e){}
+  const box=$('monitorHistory');
+  if(!history.length){box.textContent='暂无历史记录';return;}
+  box.innerHTML=history.slice().reverse().map((entry)=> {
+    const rows=entry.items.map(item=>'<div style="margin:6px 0"><strong>'+item.label+'</strong>：'+item.status+'；核验日期：'+(item.date||'未填写')+(item.source?'；<a href="'+item.source.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" target="_blank" rel="noopener">查看来源</a>':'；来源未填写')+'</div>').join('');
+    return '<div class="notice" style="margin:8px 0"><strong>保存时间：'+entry.savedAt+'</strong>'+rows+'</div>';
+  }).join('');
+}
 function saveMonitor(){
   const data=readMonitor();
   data.time=new Date().toLocaleString('zh-CN');
   $('monitorTime').textContent=data.time;
   localStorage.setItem('513100-monitor',JSON.stringify(data));
-  alert('监控状态已保存');
+  const labels={mRisk:'纳指100重大风险',mPremium:'513100溢价风险',m160213:'160213场外申购',m513100:'513100二级市场交易',m513100Primary:'513100一级市场PCF'};
+  const history=(()=>{try{return JSON.parse(localStorage.getItem('513100-monitor-history')||'[]');}catch(e){return [];}})();
+  history.push({savedAt:data.time,items:monitorIds.map(id=>({label:labels[id],status:data[id],date:data[id+'Date']||'',source:data[id+'Source']||''}))});
+  localStorage.setItem('513100-monitor-history',JSON.stringify(history.slice(-30)));
+  renderMonitorHistory();
+  alert('监控状态及本次核验记录已保存');
 }
 function loadMonitor(){
   try{
     const data=JSON.parse(localStorage.getItem('513100-monitor')||'{}');
     writeMonitor(data);
   }catch(e){}
+  renderMonitorHistory();
 }
 function resetMonitor(){
   monitorIds.forEach(id=>{$(id).selectedIndex=0;});
+  monitorEvidenceIds.forEach(id=>{$(id).value='';});
   localStorage.removeItem('513100-monitor');
   $('monitorTime').textContent='尚未记录';
+  renderMonitorHistory();
 }
 function readFormData(){
   const data={};
