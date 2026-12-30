@@ -32633,11 +32633,11 @@
     {
       "trading_date": "2026-12-28",
       "close_price": 2.208,
-      "nav": null,
+      "nav": 1.863,
       "iopv": 1.868,
       "indicative_premium_pct": 18.2013,
-      "official_nav_premium_pct": null,
-      "nav_valuation_date": null,
+      "official_nav_premium_pct": 18.5185,
+      "nav_valuation_date": "2026-12-28",
       "quality_status": "fresh"
     },
     {
@@ -32649,10 +32649,20 @@
       "official_nav_premium_pct": null,
       "nav_valuation_date": null,
       "quality_status": "fresh"
+    },
+    {
+      "trading_date": "2026-12-30",
+      "close_price": 2.207,
+      "nav": null,
+      "iopv": 1.8513,
+      "indicative_premium_pct": 19.2135,
+      "official_nav_premium_pct": null,
+      "nav_valuation_date": null,
+      "quality_status": "fresh"
     }
   ],
   "meta": {
-    "as_of": "2026-12-29T15:35:00.016388+08:00",
+    "as_of": "2026-12-30T15:35:00.020386+08:00",
     "is_mock": false,
     "disclaimer": "数据仅供参考，可能延迟或有误；申购与交易以基金管理人和销售机构的最终规则为准。"
   }

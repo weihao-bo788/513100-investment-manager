@@ -2,10 +2,10 @@
   "name": "Nasdaq-100 and 513100 aligned comparison history",
   "version": 1,
   "sample_start": "2013-05-15",
-  "sample_end": "2026-12-28",
-  "record_count": 3197,
+  "sample_end": "2026-12-29",
+  "record_count": 3198,
   "fx_matched_count": 3159,
-  "fx_missing_count": 38,
+  "fx_missing_count": 39,
   "sources": {
     "513100": "data/513100-premium-history.json",
     "nasdaq100": "data/nasdaq100-index-history.json",
@@ -16,7 +16,7 @@
   "fx_note": "FRED DEXCHUS is a New York noon USD/CNY observation, not the Nasdaq closing-time exchange rate.",
   "nav_warning": "Raw NAV is preserved for reference. Do not assume same-day NAV was available at the ETF trading time. Backtests must use only the latest NAV published by the trade time.",
   "premium_warning": "Source premium fields are preserved as reported and are not automatically treated as executable real-time premium.",
-  "generated_at_utc": "2026-12-29T08:21:46.117490+00:00",
+  "generated_at_utc": "2026-12-30T08:21:53.329159+00:00",
   "data": [
     {
       "date": "2013-05-15",
@@ -44765,13 +44765,27 @@
     {
       "date": "2026-12-28",
       "513100_close": 2.208,
-      "513100_nav": null,
-      "nav_valuation_date": null,
+      "513100_nav": 1.863,
+      "nav_valuation_date": "2026-12-28",
       "513100_iopv": 1.868,
-      "official_nav_premium_pct": null,
+      "official_nav_premium_pct": 18.5185,
       "indicative_premium_pct": 18.2013,
       "513100_quality_status": "fresh",
       "nasdaq100_close": 27924.630859375,
+      "usd_cny_fred": null,
+      "fx_observation_date": null,
+      "fx_available": false
+    },
+    {
+      "date": "2026-12-29",
+      "513100_close": 2.225,
+      "513100_nav": null,
+      "nav_valuation_date": null,
+      "513100_iopv": 1.8632,
+      "official_nav_premium_pct": null,
+      "indicative_premium_pct": 19.4182,
+      "513100_quality_status": "fresh",
+      "nasdaq100_close": 27755.76953125,
       "usd_cny_fred": null,
       "fx_observation_date": null,
       "fx_available": false

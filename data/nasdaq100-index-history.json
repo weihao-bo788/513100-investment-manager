@@ -7,8 +7,8 @@
   "source": "Yahoo Finance",
   "source_url": "https://finance.yahoo.com/quote/%5ENDX/history/",
   "frequency": "daily_close",
-  "fetched_at_utc": "2026-12-29T08:21:45.429755+00:00",
-  "record_count": 10390,
+  "fetched_at_utc": "2026-12-30T08:21:52.439377+00:00",
+  "record_count": 10391,
   "data": [
     {
       "date": "1985-10-01",
@@ -41569,6 +41569,10 @@
     {
       "date": "2026-12-28",
       "close": 27924.630859375
+    },
+    {
+      "date": "2026-12-29",
+      "close": 27755.76953125
     }
   ]
 }
